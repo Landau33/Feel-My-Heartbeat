@@ -13,7 +13,7 @@ const crypto = require('crypto');
 
 // 版本号以 package.json 为准，代码里不再各写一份。
 // 升版本只改 package.json（或用 npm version）
-let VERSION = '1.3.7';
+let VERSION = '1.3.8';
 try { VERSION = require('./package.json').version || VERSION; } catch (e) {}
 
 const PORT = process.env.PORT || 8787;
@@ -23,6 +23,7 @@ const DATA_FILE = path.join(__dirname, 'hearts.json');
 const HISTORY_DIR = path.join(__dirname, 'history');
 const MUSIC_DIR = path.join(__dirname, 'music');
 const PHOTO_DIR = path.join(__dirname, 'photo');
+const ACCESS_DIR = path.join(__dirname, 'access');
 
 const ROOM_KEY = process.env.ROOM_KEY || 'change-me';
 
@@ -34,6 +35,11 @@ const DEBUG_KEY = process.env.DEBUG_KEY || '';
 // 调试台还按 IP 上锁：只有这些地址能打开 /debug、能用调试口令，逗号分隔。
 // 本机直接访问（localhost）总是放行；没设就只剩本机能进
 const DEBUG_IPS = (process.env.DEBUG_IPS || '').split(',').map(s => s.trim()).filter(Boolean);
+
+// 只放这几个名字进房间，逗号分隔，不分大小写，进来之后一律按这里的写法算。
+// 名字是登录时自己填的，不限的话拿到房间口令的人就能用第三个名字进来传照片、占位子。
+// 没设就不限
+const NAMES = (process.env.NAMES || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const MAX_CLIENTS = 4;
 const SYNC_WINDOW = 3000;      // 两人在这个间隔内先后点击，算「同频」
@@ -154,6 +160,98 @@ function historyRead(date) {
     .map(l => { try { return JSON.parse(l); } catch (e) { return null; } })
     .filter(Boolean)
     .map(x => ({ t: x.t, time: x.t ? human(x.t) : '', name: x.name, text: x.text }));
+}
+
+// ---------- 访问记录 ----------
+// 跟纸条一样一天一个文件：access/20260917，一行一个请求。只给调试台看。
+// 口令在查询串里，所以只记路径，口令只记「对没对、是哪一个」。
+const ACCESS_KEEP_DAYS = 30;
+// 这几个一刻不停地在调：长轮询、每一下心跳、调试台 5 秒一轮、飘照片、放歌。
+// 成功的全记下来会把真正想看的淹掉，只记被拒的
+const ACCESS_QUIET = new Set(['/poll', '/send', '/state', '/photo/file', '/music/file']);
+const ACCESS_READ_CAP = 500;   // 接口一次最多给这么多条明细，新的在前
+
+function logAccess(req, res, url, t0) {
+  const status = res.writableFinished ? res.statusCode : 0;   // 0：还没回完对方就断了
+  if (ACCESS_QUIET.has(url.pathname) && status && status < 400) return;
+  const h = req.headers;
+  const k = url.searchParams.get('key');
+  const rec = {
+    t: t0,
+    ip: clientIp(req),
+    // 国家是 Cloudflare 默认就带的；省份、城市要在 Cloudflare 后台打开
+    // Managed Transforms 里的「Add visitor location headers」才有
+    country: h['cf-ipcountry'] || '',
+    region: h['cf-region'] || '',
+    city: h['cf-ipcity'] || '',
+    m: req.method,
+    path: url.pathname.slice(0, 200),
+    room: url.searchParams.get('room') === 'test' ? 'test' : '',
+    status,
+    key: k == null ? '' : keyOk(k) ? 'room' : sameKey(k, DEBUG_KEY) ? 'debug' : 'wrong',
+    ms: Date.now() - t0,
+    host: String(h.host || '').slice(0, 100),
+    ua: String(h['user-agent'] || '').slice(0, 256),
+  };
+  const day = stamp(new Date(t0));
+  if (day !== accessDay) { accessDay = day; pruneAccess(); }
+  fs.mkdir(ACCESS_DIR, { recursive: true }, err => {
+    if (err) return;
+    fs.appendFile(path.join(ACCESS_DIR, day), JSON.stringify(rec) + '\n', () => {});
+  });
+}
+
+// 换天的时候顺手删掉太旧的
+let accessDay = '';
+function pruneAccess() {
+  const edge = stamp(new Date(Date.now() - ACCESS_KEEP_DAYS * 86400000));
+  for (const f of accessDates()) {
+    if (f < edge) fs.unlink(path.join(ACCESS_DIR, f), () => {});
+  }
+}
+
+function accessDates() {
+  try {
+    return fs.readdirSync(ACCESS_DIR).filter(f => /^\d{8}$/.test(f)).sort().reverse();
+  } catch (e) { return []; }
+}
+
+// 某一天的：按 IP 汇总一份，明细给最新的那些
+function accessRead(date) {
+  if (!/^\d{8}$/.test(date)) return null;
+  let raw;
+  try { raw = fs.readFileSync(path.join(ACCESS_DIR, date), 'utf8'); } catch (e) { return null; }
+  const rows = raw.split('\n')
+    .filter(Boolean)
+    .map(l => { try { return JSON.parse(l); } catch (e) { return null; } })
+    .filter(Boolean);
+
+  const byIp = new Map();
+  for (const r of rows) {
+    let g = byIp.get(r.ip);
+    if (!g) {
+      g = { ip: r.ip, n: 0, refused: 0, country: '', region: '', city: '', first: r.t, last: r.t, ua: '', paths: new Map() };
+      byIp.set(r.ip, g);
+    }
+    g.n++;
+    if (!r.status || r.status >= 400) g.refused++;
+    g.last = r.t;
+    if (r.country) { g.country = r.country; g.region = r.region; g.city = r.city; }
+    if (r.ua) g.ua = r.ua;
+    g.paths.set(r.path, (g.paths.get(r.path) || 0) + 1);
+  }
+  const ips = [...byIp.values()]
+    .sort((a, b) => b.last - a.last)
+    .map(g => ({
+      ip: g.ip, n: g.n, refused: g.refused,
+      country: g.country, region: g.region, city: g.city,
+      first: human(g.first), last: human(g.last), ua: g.ua,
+      paths: [...g.paths].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([p, n]) => p + ' ×' + n),
+    }));
+
+  const recent = rows.slice(-ACCESS_READ_CAP).reverse()
+    .map(r => Object.assign({ time: human(r.t) }, r));
+  return { total: rows.length, ips, recent };
 }
 
 // ---------- 音乐 ----------
@@ -504,11 +602,17 @@ function debugKeyOk(given, req) { return debugIpOk(req) && sameKey(given, DEBUG_
 // 走隧道的请求 socket 上也是 127.0.0.1，只能靠 cf-connecting-ip 分辨；
 // 这个头只在走隧道时才信，局域网直连的照 socket 地址算，免得自己填个头就混进来
 function debugIpOk(req) {
+  const ip = clientIp(req);
+  return ip === 'local' || DEBUG_IPS.includes(ip);
+}
+
+// 可信的来源地址。本机直接访问给 'local'
+function clientIp(req) {
   const sock = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const local = sock === '127.0.0.1' || sock === '::1';
   const cf = req.headers['cf-connecting-ip'];
-  if (local && !cf) return true;
-  return DEBUG_IPS.includes(local ? String(cf).trim() : sock);
+  if (!local) return sock;
+  return cf ? String(cf).trim() : 'local';
 }
 
 // 原样收二进制（上传照片用），超过 limit 给 null
@@ -542,6 +646,13 @@ function whereFrom(req) {
 }
 
 // ---------- 新客户端入场 ----------
+// 名单里的写法；不在名单里给 null。没设名单就原样放行
+function allowedName(given) {
+  const n = String(given || '').trim();
+  if (!NAMES.length) return n;
+  return NAMES.find(x => x.toLowerCase() === n.toLowerCase()) || null;
+}
+
 function admit(name, dev, req, ver, room) {
   const client = {
     room,
@@ -781,7 +892,12 @@ function roomOf(from) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+  // 只用得到路径和查询串，基址写死：Host 头是对方随便填的，填个带空格的就能让 new URL 抛错，
+  // 在这个 async 回调里抛出去就是整个进程退出
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch (e) { res.writeHead(400); return res.end(); }
+  const t0 = Date.now();
+  res.on('close', () => logAccess(req, res, url, t0));
 
   // /test 送的是同一个 index.html，一个字都不差 —— 页面自己看地址栏，
   // 发现是 /test 就把所有请求打上 room=test，于是进的是那个内存房间
@@ -819,8 +935,14 @@ const server = http.createServer(async (req, res) => {
     const ok = forDebug ? debugKeyOk(url.searchParams.get('key'), req)
                         : keyOk(url.searchParams.get('key'));
     if (!ok) { res.writeHead(401, { 'Cache-Control': 'no-store' }); return res.end(); }
+    // 主页面登录时顺带验名字，口令对了才告诉对方名字对不对
+    let name;
+    if (!forDebug && url.searchParams.has('name')) {
+      name = allowedName(url.searchParams.get('name'));
+      if (name === null) { res.writeHead(403, { 'Cache-Control': 'no-store' }); return res.end(); }
+    }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, version: VERSION }));
+    return res.end(JSON.stringify({ ok: true, version: VERSION, name }));
   }
 
   // 调试台的 curl 版，认调试口令
@@ -1041,6 +1163,23 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, gone }));
   }
 
+  // 访问记录，给 /debug 用，认调试口令。不带 date 给日期清单，带 date 给那天的汇总和明细
+  //   curl "http://localhost:8787/access?key=你的调试口令"
+  //   curl "http://localhost:8787/access?key=你的调试口令&date=20260917"
+  if (url.pathname === '/access') {
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
+    const dates = accessDates();
+    const date = url.searchParams.get('date');
+    let body = { dates };
+    if (date) {
+      const got = accessRead(date);
+      if (got === null) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+      body = Object.assign({ date, dates }, got);
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(body));
+  }
+
   // 聊天记录，给 /debug 用，认调试口令。不带 date 给日期清单，带 date 给那天的全部纸条
   //   curl "http://localhost:8787/history?key=你的调试口令"
   //   curl "http://localhost:8787/history?key=你的调试口令&date=20260727"
@@ -1090,7 +1229,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/join' && req.method === 'POST') {
     if (!keyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
     const room = roomOf(url.searchParams.get('room'));
-    const client = admit(url.searchParams.get('name'), url.searchParams.get('dev'),
+    const name = allowedName(url.searchParams.get('name'));
+    if (name === null) { res.writeHead(403); return res.end(); }
+    const client = admit(name, url.searchParams.get('dev'),
                          req, url.searchParams.get('ver'), room);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ id: client.id, version: VERSION, room: room.name }));
@@ -1208,6 +1349,7 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log('');
     console.log('  ⚠ DEBUG_KEY 和 ROOM_KEY 一样，调试台等于没单独上锁');
   }
+  console.log('  允许的名字：' + (NAMES.length ? NAMES.join(', ') : '不限（.env 里加一行 NAMES=… 可以限定）'));
   if (DEBUG_KEY) console.log('  调试台放行的 IP：' + (DEBUG_IPS.length ? DEBUG_IPS.join(', ') + '，以及本机' : '只有本机'));
   console.log('');
 });

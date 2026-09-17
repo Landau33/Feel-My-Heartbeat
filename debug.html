@@ -141,6 +141,16 @@
   }
   .shot button:hover { background: var(--mine); color: #1a0510; }
 
+  /* ---------- 访问记录 ---------- */
+  .picker input {
+    flex: 1; min-width: 0; max-width: 260px; padding: 3px 7px;
+    background: var(--ink-soft); color: var(--text);
+    border: 1px solid var(--haze); border-radius: 7px;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .scroll { max-height: 42vh; overflow: auto; }
+  .sub { margin: 10px 0 4px; color: var(--dim); font-size: 11px; }
+
   details summary { cursor: pointer; color: var(--dim); }
   .foot { padding: 0 14px 20px; color: var(--haze); font-size: 11px; }
 </style>
@@ -201,6 +211,20 @@
   </section>
 
   <section>
+    <h2>Access Log <b id="accN">–</b></h2>
+    <div class="box">
+      <div class="picker">
+        <select id="accDate"></select>
+        <input id="accFilter" placeholder="Filter: IP, path, place, status, device" autocomplete="off">
+      </div>
+      <div class="sub">By IP, latest first</div>
+      <div class="scroll" id="accIps"></div>
+      <div class="sub">Requests, latest first (busy endpoints are logged only when refused)</div>
+      <div class="scroll" id="accRows"></div>
+    </div>
+  </section>
+
+  <section>
     <h2>Music Folder <b id="mN">–</b></h2>
     <div class="box" id="mBox"></div>
   </section>
@@ -227,7 +251,7 @@
 </main>
 
 <div class="foot" id="foot" hidden>
-  This page reads /state, /history, /photos and /check. Deleting a photo is the one thing here that
+  This page reads /state, /history, /access, /photos and /check. Deleting a photo is the one thing here that
   changes anything: the file leaves the disk at once, and both screens stop showing it.
 </div>
 
@@ -401,6 +425,7 @@
     if (histDate.value && histDate.value === newest) histLoad();
 
     photosLoad();
+    accessLoad();
   }
 
   function notesInto(box, notes) {
@@ -457,6 +482,87 @@
   }
 
   histDate.addEventListener('change', () => { notesSig = null; histLoad(); });
+
+  /* ---------- 访问记录 ---------- */
+  // 跟纸条记录一个路数：看的是最新那天才每轮回读，条数没变就不重画
+  const accDate = $('accDate'), accFilter = $('accFilter');
+  let accDatesSig = null, accSig = null, accData = null;
+
+  async function accessLoad(force) {
+    const want = accDate.value;
+    if (!force && want && accDate.options.length && want !== accDate.options[0].value) return;
+    try {
+      const r = await fetch('/access?key=' + q(myKey) + (want ? '&date=' + q(want) : ''));
+      if (!r.ok) throw new Error(String(r.status));
+      const d = await r.json();
+      const dates = d.dates || [];
+      if (dates.join() !== accDatesSig) {
+        accDatesSig = dates.join();
+        accDate.textContent = '';
+        for (const x of dates) {
+          const o = document.createElement('option');
+          o.value = x;
+          o.textContent = x.slice(0, 4) + '-' + x.slice(4, 6) + '-' + x.slice(6);
+          accDate.appendChild(o);
+        }
+        accDate.value = dates.includes(want) ? want : (dates[0] || '');
+      }
+      if (!dates.length) {
+        $('accN').textContent = '0';
+        $('accIps').textContent = 'No access log yet';
+        $('accRows').textContent = '';
+        return;
+      }
+      if (!d.date || d.date !== accDate.value) return accessLoad(true);
+      const sig = d.date + '·' + d.total;
+      if (sig === accSig) return;
+      accSig = sig;
+      accData = d;
+      drawAccess();
+    } catch (e) {
+      $('accIps').textContent = "Can't read the access log (" + e.message + ')';
+    }
+  }
+
+  function drawAccess() {
+    const d = accData;
+    if (!d) return;
+    const f = accFilter.value.trim().toLowerCase();
+    const place = r => [r.city, r.region, r.country].filter(Boolean).join(', ') || '–';
+    const hay = r => [r.ip, r.path, (r.paths || []).join(' '), place(r), r.status, r.key, r.ua, shortUA(r.ua)]
+      .join(' ').toLowerCase();
+    const ips = d.ips.filter(r => !f || hay(r).includes(f));
+    const rows = d.recent.filter(r => !f || hay(r).includes(f));
+    $('accN').textContent = d.total + ' requests · ' + d.ips.length + ' IPs' +
+      (d.total > d.recent.length ? ' · details: last ' + d.recent.length : '');
+
+    table($('accIps'), [
+      { h: 'IP', v: r => r.ip },
+      { h: 'Place', v: place },
+      { h: 'Requests', v: r => r.n },
+      { h: 'Refused', v: r => r.refused || '', cls: 'warn' },
+      { h: 'First', v: r => r.first },
+      { h: 'Last', v: r => r.last },
+      { h: 'Device', v: r => r.ua ? shortUA(r.ua) : '–' },
+      { h: 'Top paths', v: r => r.paths.join('  '), cls: 'wrap' },
+      { h: 'User-Agent', v: r => r.ua, cls: 'wrap' },
+    ], ips);
+
+    table($('accRows'), [
+      { h: 'Time', v: r => r.time },
+      { h: 'IP', v: r => r.ip },
+      { h: 'Place', v: place },
+      { h: 'Request', v: r => r.m + ' ' + r.path + (r.room ? ' (test)' : '') },
+      { h: 'Status', v: r => r.status || 'aborted' },
+      { h: 'Key', v: r => r.key || '–' },
+      { h: 'ms', v: r => r.ms },
+      { h: 'Device', v: r => r.ua ? shortUA(r.ua) : '–' },
+      { h: 'Host', v: r => r.host },
+    ], rows);
+  }
+
+  accDate.addEventListener('change', () => { accSig = null; accessLoad(true); });
+  accFilter.addEventListener('input', drawAccess);
 
   /* ---------- 照片 ---------- */
   // photo/ 底下有文件夹的都在这儿，不只是那两个人 —— 拿着房间口令用第三个名字进来传的，也在。

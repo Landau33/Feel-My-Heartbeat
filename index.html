@@ -748,7 +748,7 @@
 
   // 版本号只写在这一处，登录页和说明面板里的都从这里填。
   // 服务端那边的信息不在这个页面里，全都挪去了 /debug（只读，不进房间）
-  const VERSION = '1.3.7';
+  const VERSION = '1.3.8';
   $('gateVer').textContent = 'v' + VERSION;
   $('helpVer').textContent = 'v' + VERSION;
 
@@ -1725,6 +1725,13 @@
                             '&name=' + encodeURIComponent(myName) +
                             '&dev=' + encodeURIComponent(myDev) +
                             '&ver=' + encodeURIComponent(VERSION) + ROOM, { method: 'POST' });
+      // 名单在这期间改过、这个名字不再放行：别再每 2 秒撞一次，回到登录页
+      if (r.status === 403) {
+        poking = false;
+        markOffline();
+        gate.classList.remove('hide');
+        return fail('这个名字不能进入房间');
+      }
       if (!r.ok) throw new Error('join ' + r.status);
       myId = (await r.json()).id;
       alive();
@@ -1984,14 +1991,17 @@
     enterBtn.textContent = '校验中';
 
     let res;
-    try { res = await fetch('/check?key=' + encodeURIComponent(k)); }
+    try { res = await fetch('/check?key=' + encodeURIComponent(k) + '&name=' + encodeURIComponent(v)); }
     catch (e) { return fail('无法连接到服务器'); }
     if (res.status === 401) return fail('口令错误');
+    if (res.status === 403) return fail('这个名字不能进入房间');
     if (!res.ok) return fail('服务器返回错误 ' + res.status);
 
+    let canon = v;
     try {
       const info = await res.json();
       serverVersion = info.version || '未知';
+      if (info.name) canon = info.name;      // 服务端名单里的写法，大小写以它为准
     } catch (e) {
       serverVersion = '旧版';     // 老服务端的 /check 返回 204，没有 JSON
     }
@@ -1999,9 +2009,9 @@
       return fail('服务端是 ' + serverVersion + '，前端是 ' + VERSION + '，请更新 server.js 并重启');
     }
 
-    myName = v; myKey = k;
+    myName = canon; myKey = k;
     try {
-      localStorage.setItem('heart-name', v);
+      localStorage.setItem('heart-name', canon);
       localStorage.setItem('heart-key', k);
     } catch (e) {}
     gate.classList.add('hide');

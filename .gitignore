@@ -20,3 +20,6 @@ music/*
 # 照片同理，只留说明
 photo/*
 !photo/README.md
+
+# 访问记录（含 IP 与 UA，不进仓库）
+access/
