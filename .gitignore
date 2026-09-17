@@ -16,3 +16,7 @@ history/
 # 音乐是自己的，文件也大，只留说明
 music/*
 !music/README.md
+
+# 照片同理，只留说明
+photo/*
+!photo/README.md

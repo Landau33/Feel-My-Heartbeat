@@ -111,6 +111,36 @@
     font-family: var(--mono); font-size: 11px;
   }
 
+  /* ---------- 照片 ---------- */
+  .owner { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 12px 0 6px; }
+  .owner:first-child { margin-top: 0; }
+  .owner b { color: var(--gold); font-weight: 600; }
+  .owner button {
+    padding: 2px 9px; border: 1px solid var(--haze); border-radius: 7px;
+    background: transparent; color: var(--dim);
+    font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+  }
+  .owner button:hover { color: var(--mine); border-color: rgba(255,95,141,.5); }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .shot {
+    position: relative; aspect-ratio: 1; overflow: hidden;
+    border: 1px solid var(--haze); border-radius: 8px; background: var(--ink-soft);
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot i {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 5px;
+    background: rgba(13,11,24,.78); color: var(--dim);
+    font-style: normal; font-size: 10px; white-space: nowrap; overflow: hidden;
+  }
+  .shot button {
+    position: absolute; top: 4px; right: 4px;
+    width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(13,11,24,.82); color: var(--text);
+    font-size: 13px; line-height: 20px; cursor: pointer;
+  }
+  .shot button:hover { background: var(--mine); color: #1a0510; }
+
   details summary { cursor: pointer; color: var(--dim); }
   .foot { padding: 0 14px 20px; color: var(--haze); font-size: 11px; }
 </style>
@@ -176,6 +206,11 @@
   </section>
 
   <section>
+    <h2>Photos <b id="pN">–</b></h2>
+    <div class="box" id="pBox"></div>
+  </section>
+
+  <section>
     <h2>Server Config</h2>
     <div class="box"><dl id="kBox"></dl></div>
   </section>
@@ -192,7 +227,8 @@
 </main>
 
 <div class="foot" id="foot" hidden>
-  This page only sends GET /state, /history, /check — nothing you do here can change the room.
+  This page reads /state, /history, /photos and /check. Deleting a photo is the one thing here that
+  changes anything: the file leaves the disk at once, and both screens stop showing it.
 </div>
 
 <script>
@@ -363,6 +399,8 @@
     // 日期清单跟着变（今天第一条纸条落盘时会多出一天）
     fillDates(d.historyDates);
     if (histDate.value && histDate.value === newest) histLoad();
+
+    photosLoad();
   }
 
   function notesInto(box, notes) {
@@ -420,6 +458,86 @@
 
   histDate.addEventListener('change', () => { notesSig = null; histLoad(); });
 
+  /* ---------- 照片 ---------- */
+  // photo/ 底下有文件夹的都在这儿，不只是那两个人 —— 拿着房间口令用第三个名字进来传的，也在。
+  // 缩略图走 /photo/file，那个接口认调试口令。清单没变就不重画：
+  // 每 5 秒把 <img> 全换一遍，图会一直闪
+  let photoSig = null;
+
+  function photoSrc(owner, file) {
+    return '/photo/file?key=' + q(myKey) + rq() + '&owner=' + q(owner) + '&file=' + q(file);
+  }
+
+  function drawPhotos(d) {
+    $('pN').textContent = d.n + ' files · ' + size(d.bytes) + ' · ' + d.owners.length + ' folders';
+    const box = $('pBox');
+    box.textContent = '';
+    if (!d.owners.length) { box.append(text('span', '(empty)', 'dim')); return; }
+
+    for (const g of d.owners) {
+      const head = document.createElement('div');
+      head.className = 'owner';
+      head.append(text('b', g.owner), text('span', g.n + ' photos · ' + size(g.bytes), 'dim'));
+      const wipe = text('button', 'Delete all');
+      wipe.addEventListener('click', () => removePhotos(g.owner, '', g.n));
+      head.appendChild(wipe);
+      box.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'shots';
+      for (const f of g.files) {
+        const cell = document.createElement('div');
+        cell.className = 'shot';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        img.src = photoSrc(g.owner, f.file);
+        img.title = f.file + (f.time ? ' · ' + f.time : '');
+        const del = text('button', '×');
+        del.title = 'Delete this photo';
+        del.setAttribute('aria-label', 'Delete this photo');
+        del.addEventListener('click', () => removePhotos(g.owner, f.file, 1));
+        cell.append(img, del, text('i', size(f.bytes) + (f.mem ? ' · in memory' : '')));
+        grid.appendChild(cell);
+      }
+      box.appendChild(grid);
+    }
+  }
+
+  async function photosLoad() {
+    try {
+      const r = await fetch('/photos?key=' + q(myKey) + rq());
+      if (!r.ok) throw new Error(String(r.status));
+      const d = await r.json();
+      const sig = room + '|' +
+        d.owners.map(g => g.owner + ':' + g.files.map(f => f.file).join(',')).join('|');
+      if (sig === photoSig) return;
+      photoSig = sig;
+      drawPhotos(d);
+    } catch (e) {
+      photoSig = null;
+      $('pBox').textContent = "Can't read the photos (" + e.message + ')';
+    }
+  }
+
+  // test 房间里传的只在内存里，磁盘上那些两个房间都在看；
+  // 服务端两边一起收，不用这儿分情况
+  async function removePhotos(owner, file, n) {
+    const what = file
+      ? 'Delete this photo of ' + owner + '?'
+      : 'Delete all ' + n + ' photos of ' + owner + '?';
+    if (!confirm(what + '\nThe file leaves the disk right away. This cannot be undone.')) return;
+    try {
+      const r = await fetch('/photo/remove?key=' + q(myKey) + '&owner=' + q(owner) +
+                            (file ? '&file=' + q(file) : '&all=1'), { method: 'POST' });
+      if (!r.ok) throw new Error(String(r.status));
+      photoSig = null;
+      await photosLoad();
+    } catch (e) {
+      alert("Can't delete (" + e.message + ')');
+    }
+  }
+
   /* ---------- 轮询 ---------- */
   async function tickOnce() {
     const t0 = performance.now();
@@ -455,7 +573,7 @@
     room = room ? '' : 'test';
     $('roomBtn').textContent = room ? 'Test Room' : 'Online Room';
     $('roomBtn').classList.toggle('on', !!room);
-    dateSig = null; notesSig = null;      // 两个房间的纸条不是一回事，重画
+    dateSig = null; notesSig = null; photoSig = null;   // 两个房间看到的不是一回事，重画
     tickOnce();
   });
 

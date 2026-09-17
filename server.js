@@ -13,7 +13,7 @@ const crypto = require('crypto');
 
 // 版本号以 package.json 为准，代码里不再各写一份。
 // 升版本只改 package.json（或用 npm version）
-let VERSION = '1.3.5';
+let VERSION = '1.3.6';
 try { VERSION = require('./package.json').version || VERSION; } catch (e) {}
 
 const PORT = process.env.PORT || 8787;
@@ -22,6 +22,7 @@ const DEBUG_FILE = path.join(__dirname, 'debug.html');
 const DATA_FILE = path.join(__dirname, 'hearts.json');
 const HISTORY_DIR = path.join(__dirname, 'history');
 const MUSIC_DIR = path.join(__dirname, 'music');
+const PHOTO_DIR = path.join(__dirname, 'photo');
 
 const ROOM_KEY = process.env.ROOM_KEY || 'change-me';
 
@@ -71,6 +72,8 @@ function makeRoom(name, persist) {
     // 醒来一 poll 只拿到 410，就会重新 join —— 同一台设备开两个页面时，
     // 两边会没完没了地互相顶。记下来，下次 poll 直接告诉它「你被顶掉了」。
     evicted: new Map(),      // id -> { t: 顶掉的时刻, why }
+    // 只有 test 房间会往这里放：在里头上传的照片不落盘，存在内存里，重启就没了
+    photos: new Map(),       // 'owner/file' -> { owner, file, buf, type }
     saveTimer: null,
     bot: null,               // 只有 test 房间会有：一键叫来的那个假 TA
     botTapAt: 0,
@@ -204,6 +207,95 @@ function sendMusic(req, res, file) {
     res.on('close', () => stream.destroy());   // 换歌、关页面时别让它接着读
     stream.pipe(res);
   });
+}
+
+// ---------- 照片 ----------
+// ./photo/<名字>/ 里放的是这个人的照片。页面上平时飘对方的，同频那一下两个人的一起飘。
+// 跟音乐一样，文件夹就是清单，不写进 hearts.json；手动往对应名字的文件夹里丢文件也算数。
+// test 房间照样看得到真的照片（只读），但在里头上传的只放在内存里
+const PHOTO_TYPES = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+  '.webp': 'image/webp', '.gif': 'image/gif',
+};
+const PHOTO_MAX_BYTES = 8 * 1024 * 1024;   // 一张最大这么多。页面上传前会先缩到 1280px，一般几百 KB
+const PHOTO_MAX_PER_NAME = 300;             // 每个人最多存这么多张，免得把磁盘塞满
+const PHOTO_TEST_MAX = 30;                  // test 房间内存里最多留这么多张，超了丢最旧的
+
+// 名字要拿来当文件夹名：挡掉 / \ 和控制字符，以及 . 开头的（顺带挡掉 . 和 ..）
+function pathPartOk(s) {
+  return typeof s === 'string' && s.length > 0 && s[0] !== '.' && !/[\/\\\x00-\x1f]/.test(s);
+}
+function photoFileOk(s) {
+  return pathPartOk(s) && !!PHOTO_TYPES[path.extname(s).toLowerCase()];
+}
+
+function photoList(room) {
+  const list = [];
+  let owners = [];
+  try {
+    owners = fs.readdirSync(PHOTO_DIR, { withFileTypes: true })
+      .filter(d => d.isDirectory() && pathPartOk(d.name))
+      .map(d => d.name)
+      .sort();
+  } catch (e) {}                    // 文件夹还没建就是还没有照片，不算错
+  for (const owner of owners) {
+    let files = [];
+    try { files = fs.readdirSync(path.join(PHOTO_DIR, owner)).filter(photoFileOk).sort(); } catch (e) {}
+    for (const file of files) list.push({ owner, file });
+  }
+  for (const p of room.photos.values()) list.push({ owner: p.owner, file: p.file });
+  return list;
+}
+
+// 只认文件头，扩展名和 Content-Type 都不信
+function sniffImage(b) {
+  if (b.length < 12) return '';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return '.jpg';
+  if (b.readUInt32BE(0) === 0x89504e47) return '.png';
+  if (b.toString('ascii', 0, 4) === 'GIF8') return '.gif';
+  if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return '.webp';
+  return '';
+}
+
+// 清单变了就整份发一遍。add 是刚传上来的那张，页面会让它立刻飘一次
+function photoAnnounce(room, add) {
+  broadcast(room, 'photos', add ? { list: photoList(room), add } : { list: photoList(room) });
+}
+
+// photo/ 底下那些文件两个房间都看得见，动了谁的都得两边一起重发
+function photoAnnounceAll() {
+  for (const room of rooms) photoAnnounce(room);
+}
+
+// 调试台要的那份：比 photoList 多给大小和时间，并且按人分组。
+// 有几个人就有几组 —— 谁在 photo/ 底下有文件夹，谁就在这儿露面，不只是那两个人
+function photoDetail(room) {
+  const byOwner = new Map();
+  for (const { owner, file } of photoList(room)) {
+    if (!byOwner.has(owner)) byOwner.set(owner, { owner, n: 0, bytes: 0, files: [] });
+    const g = byOwner.get(owner);
+    const mem = room.photos.get(owner + '/' + file);
+    let bytes = 0, t = 0;
+    if (mem) {
+      bytes = mem.buf.length;                  // test 房间传的，只在内存里，没有文件可 stat
+    } else {
+      try {
+        const st = fs.statSync(path.join(PHOTO_DIR, owner, file));
+        bytes = st.size;
+        t = st.mtimeMs;
+      } catch (e) {}                           // 正好这会儿被删了，当 0 处理
+    }
+    g.files.push({ file, bytes, t: Math.round(t), time: t ? human(t) : '', mem: !!mem });
+    g.n += 1;
+    g.bytes += bytes;
+  }
+  const owners = [...byOwner.values()].sort((a, b) => a.owner.localeCompare(b.owner));
+  for (const g of owners) g.files.sort((a, b) => b.t - a.t || a.file.localeCompare(b.file));
+  return {
+    owners,
+    n: owners.reduce((sum, g) => sum + g.n, 0),
+    bytes: owners.reduce((sum, g) => sum + g.bytes, 0),
+  };
 }
 
 // ---------- 同一首歌，同一处 ----------
@@ -405,6 +497,20 @@ function keyOk(given) { return sameKey(given, ROOM_KEY); }
 // 调试口令：只有调试台那几个接口认它，房间口令在这儿不作数
 function debugKeyOk(given) { return sameKey(given, DEBUG_KEY); }
 
+// 原样收二进制（上传照片用），超过 limit 给 null
+function readRaw(req, limit) {
+  return new Promise(resolve => {
+    const parts = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit) { resolve(null); req.destroy(); } else parts.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(parts)));
+    req.on('error', () => resolve(null));
+  });
+}
+
 function readBody(req, limit) {
   return new Promise(resolve => {
     let body = '';
@@ -468,6 +574,9 @@ function admit(name, dev, req, ver, room) {
 
   // 正在放什么、放到哪儿了。中途进来的照着这一份接上，不用等下一首
   send(client, 'music', musicState(room));
+
+  // 两个人传过的照片。进门时现读一遍文件夹，手动丢进去的也在里头
+  send(client, 'photos', { list: photoList(room) });
 
   // 把别人趁你不在时攒下的心跳和纸条交给你
   const stash = room.store.stash;
@@ -634,6 +743,18 @@ function onMessage(client, m) {
     return;
   }
 
+  // 删照片。只删得了自己名字底下的：文件夹是按连接的名字定的，不看消息里说是谁
+  if (m.t === 'photo') {
+    const file = String(m.file || '');
+    if (m.act !== 'delete' || !pathPartOk(client.name) || !photoFileOk(file)) return;
+    if (!room.persist) {                       // test 房间只删得了内存里的，真照片在这儿是只读的
+      if (room.photos.delete(client.name + '/' + file)) photoAnnounce(room);
+      return;
+    }
+    fs.unlink(path.join(PHOTO_DIR, client.name, file), err => { if (!err) photoAnnounce(room); });
+    return;
+  }
+
   if (m.t === 'ping') {
     send(client, 'pong', { n: String(m.n || '') });
   }
@@ -713,6 +834,7 @@ const server = http.createServer(async (req, res) => {
       攒着的纸条: room.store.stash.notes.length,
       聊天记录天数: historyDates().length,
       曲目数: musicList().length,
+      照片数: photoList(room).length,
       正在放: room.music ? room.music.name + '（' + Math.round((Date.now() - room.music.startedAt) / 1000) + ' 秒）' : '（没放）',
     }, null, 2));
   }
@@ -781,6 +903,126 @@ const server = http.createServer(async (req, res) => {
     // 拿清单当白名单，../ 之类的路径穿越一并挡掉
     if (!musicList().includes(name)) { res.writeHead(404); return res.end(); }
     return sendMusic(req, res, path.join(MUSIC_DIR, name));
+  }
+
+  // 上传一张照片。body 就是图片本身；存到谁名下看的是连接 id 对应的名字，不收自报的名字
+  if (url.pathname === '/photo/upload' && req.method === 'POST') {
+    if (!keyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    const room = roomOf(url.searchParams.get('room'));
+    const upId = url.searchParams.get('id') || '';
+    const c = [...room.clients].find(x => x.id === upId && !x.bot);
+    if (!c) { res.writeHead(room.evicted.has(upId) ? 409 : 410); return res.end(); }
+    if (Number(req.headers['content-length']) > PHOTO_MAX_BYTES) { res.writeHead(413); return res.end(); }
+
+    const buf = await readRaw(req, PHOTO_MAX_BYTES);
+    if (!buf) { res.writeHead(413); return res.end(); }
+    const ext = sniffImage(buf);
+    if (!ext) { res.writeHead(415); return res.end(); }
+    if (!pathPartOk(c.name)) { res.writeHead(400); return res.end(); }
+    if (photoList(room).filter(p => p.owner === c.name).length >= PHOTO_MAX_PER_NAME) {
+      res.writeHead(507); return res.end();
+    }
+    c.seen = Date.now();
+
+    const owner = c.name;
+    const file = Date.now() + '-' + crypto.randomBytes(3).toString('hex') + ext;
+    const done = () => {
+      photoAnnounce(room, { owner, file });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ owner, file }));
+    };
+
+    if (!room.persist) {
+      room.photos.set(owner + '/' + file, { owner, file, buf, type: PHOTO_TYPES[ext] });
+      if (room.photos.size > PHOTO_TEST_MAX) room.photos.delete(room.photos.keys().next().value);
+      return done();
+    }
+    const dir = path.join(PHOTO_DIR, owner);
+    return fs.mkdir(dir, { recursive: true }, err => {
+      if (err) { res.writeHead(500); return res.end(); }
+      fs.writeFile(path.join(dir, file), buf, err2 => {
+        if (err2) { res.writeHead(500); return res.end(); }
+        done();
+      });
+    });
+  }
+
+  // 取一张照片。<img> 加不了请求头，口令跟音乐一样跟在网址上。
+  // 房间口令和调试口令都认：调试台要拿这个接口画缩略图，它手里只有调试口令
+  if (url.pathname === '/photo/file' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const picKey = url.searchParams.get('key');
+    if (!keyOk(picKey) && !debugKeyOk(picKey)) { res.writeHead(401); return res.end(); }
+    const room = roomOf(url.searchParams.get('room'));
+    const owner = url.searchParams.get('owner') || '';
+    const file = url.searchParams.get('file') || '';
+    // 两段都过一遍白名单式的检查，../ 之类的路径穿越进不来
+    if (!pathPartOk(owner) || !photoFileOk(file)) { res.writeHead(404); return res.end(); }
+    const head = {
+      'Content-Type': PHOTO_TYPES[path.extname(file).toLowerCase()],
+      'Cache-Control': 'private, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    };
+
+    const mem = room.photos.get(owner + '/' + file);
+    if (mem) {
+      head['Content-Length'] = mem.buf.length;
+      res.writeHead(200, head);
+      return res.end(req.method === 'HEAD' ? undefined : mem.buf);
+    }
+    const fp = path.join(PHOTO_DIR, owner, file);
+    return fs.stat(fp, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404); return res.end(); }
+      head['Content-Length'] = st.size;
+      res.writeHead(200, head);
+      if (req.method === 'HEAD') return res.end();
+      const stream = fs.createReadStream(fp);
+      stream.on('error', () => res.destroy());
+      res.on('close', () => stream.destroy());
+      stream.pipe(res);
+    });
+  }
+
+  // 所有人的照片，给 /debug 用，认调试口令。按人分组，带大小和时间
+  //   curl "http://localhost:8787/photos?key=你的调试口令"
+  if (url.pathname === '/photos') {
+    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    const room = roomOf(url.searchParams.get('room'));
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(photoDetail(room)));
+  }
+
+  // 调试台删照片：不分是谁的都能删，带 all=1 就把那个人的一次清干净。
+  // 页面上那个删除只能删自己的（走 ws 的 photo/delete），这儿是另一回事，所以认调试口令
+  //   curl -X POST "http://localhost:8787/photo/remove?key=你的调试口令&owner=名字&file=xxx.jpg"
+  //   curl -X POST "http://localhost:8787/photo/remove?key=你的调试口令&owner=名字&all=1"
+  if (url.pathname === '/photo/remove' && req.method === 'POST') {
+    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    const owner = url.searchParams.get('owner') || '';
+    const file = url.searchParams.get('file') || '';
+    const all = url.searchParams.get('all') === '1';
+    if (!pathPartOk(owner) || (!all && !photoFileOk(file))) { res.writeHead(400); return res.end(); }
+
+    let gone = 0;
+    // 先收内存里那份（test 房间传的）
+    for (const room of rooms) {
+      for (const [key, p] of [...room.photos]) {
+        if (p.owner === owner && (all || p.file === file) && room.photos.delete(key)) gone += 1;
+      }
+    }
+    // 再收磁盘上那份。只动认得出的图片，手动放进那个文件夹的别的东西不碰
+    const dir = path.join(PHOTO_DIR, owner);
+    let files = [file];
+    if (all) {
+      try { files = fs.readdirSync(dir).filter(photoFileOk); } catch (e) { files = []; }
+    }
+    for (const f of files) {
+      try { fs.unlinkSync(path.join(dir, f)); gone += 1; } catch (e) {}
+    }
+    if (all) { try { fs.rmdirSync(dir); } catch (e) {} }   // 空了顺手把文件夹也收掉，里头还有别的就留着
+
+    if (gone) photoAnnounceAll();               // 两个房间的页面当场换成新清单
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ok: true, gone }));
   }
 
   // 聊天记录，给 /debug 用，认调试口令。不带 date 给日期清单，带 date 给那天的全部纸条
@@ -936,6 +1178,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  累计心跳：' + real.store.total + ' 次    同频：' + real.store.syncs + ' 次');
   const tracks = musicList().length;
   console.log('  同在时的音乐：' + (tracks ? tracks + ' 首' : '还没有，往 music/ 里放几个音频文件'));
+  console.log('  照片：' + photoList(real).length + ' 张');
   const vwarn = checkFrontendVersion();
   if (vwarn) { console.log(''); console.log(vwarn); }
   if (ROOM_KEY === 'change-me') {

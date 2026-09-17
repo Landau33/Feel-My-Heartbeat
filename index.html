@@ -111,6 +111,26 @@
     to   { transform: translateX(var(--sx))            rotate(var(--rot)); }
   }
 
+  /* 照片跟小爱心一样从底下往上飘，动画也是同一套。
+     框的颜色跟着人走：自己的粉、对方的蓝，同频那 2 秒一起描金 */
+  .pmote {
+    position: absolute; bottom: calc(var(--size) * -1.3);
+    width: var(--size); height: calc(var(--size) * 1.2);
+    color: var(--mine);
+    animation: moteRise var(--dur) linear var(--delay, 0ms) both;
+  }
+  .pmote.yours { color: var(--yours); }
+  #stage.synced .pmote { color: var(--gold); }
+  .pmote i {
+    display: block; width: 100%; height: 100%;
+    border: 2px solid currentColor; border-radius: 12px; overflow: hidden;
+    background: var(--ink-soft); box-shadow: 0 4px 18px rgba(0,0,0,.45);
+    transition: border-color 260ms ease;
+    animation: moteSway var(--sway) ease-in-out infinite alternate;
+  }
+  .pmote img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .compact .pmote { display: none; }   /* 悬浮窗只有 200px 宽，照片一飘就把心挡住了 */
+
   /* ---------- 大爱心 ---------- */
   .heart-btn {
     position: relative; z-index: 2;
@@ -404,6 +424,26 @@
   .pick-foot .chip { font-family: var(--mono); font-size: 10.5px; }
   .pick-foot .chip:disabled { opacity: .4; cursor: default; }
 
+  /* ---------- 照片 ---------- */
+  .shots {
+    overflow-y: auto; padding: 12px 14px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px;
+  }
+  .shots .track-empty { grid-column: 1 / -1; }
+  .shot {
+    position: relative; aspect-ratio: 1; overflow: hidden;
+    border-radius: 10px; border: 1px solid var(--haze); background: var(--ink);
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot button {
+    position: absolute; top: 4px; right: 4px;
+    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(13,11,24,.8); color: var(--text);
+    font-size: 14px; line-height: 22px; cursor: pointer;
+  }
+  .shot button:hover { background: var(--mine); color: #1a0510; }
+  .shot button:focus-visible { outline: 2px solid var(--mine); outline-offset: 1px; }
+
   /* ---------- 悬浮窗：默认只剩一颗心 ---------- */
   /* 窗口本身没法透明，那就让它看起来是心在发光，而不是心贴在黑方块上 */
   .compact { background: #0b0916; }
@@ -517,6 +557,7 @@
   <div class="bottom">
     <div class="chips" id="chips"></div>
     <div class="compose">
+      <button id="photoBtn" title="上传照片，照片会在对方的屏幕上飘过">照片</button>
       <input id="noteInput" maxlength="60" placeholder="Say something..." autocomplete="off">
       <button id="sendNote">发送</button>
     </div>
@@ -575,6 +616,14 @@
         </div>
 
         <div class="row">
+          <i class="sw yours"></i>
+          <div>
+            <b>照片</b>
+            <span>点击底部的「照片」上传。你的照片会在对方的屏幕上从下向上飘过，对方的照片同样出现在你这边；触发同频时，双方的照片一同飘出。</span>
+          </div>
+        </div>
+
+        <div class="row">
           <i class="sw gold"></i>
           <div>
             <b>同时在线时的音乐</b>
@@ -625,6 +674,21 @@
     </div>
   </div>
 
+  <div class="help hide" id="photoBox">
+    <div class="sheet">
+      <div class="sheet-top">
+        <span class="eyebrow">照片</span>
+        <button class="icon" id="photoClose">关闭</button>
+      </div>
+      <div class="shots" id="shots"></div>
+      <div class="sheet-foot pick-foot">
+        <button class="chip" id="photoAdd">上传照片</button>
+        <span id="photoHint"></span>
+      </div>
+    </div>
+    <input type="file" id="photoInput" accept="image/*" multiple hidden>
+  </div>
+
   <div class="stash hide" id="stash">
     <div class="big" id="stashBig">0</div>
     <p id="stashText"></p>
@@ -648,7 +712,10 @@
         todayN = $('todayN'), mineN = $('mineN'), yoursN = $('yoursN'),
         syncN = $('syncN'), totalN = $('totalN'),
         stashBox = $('stash'), stashBig = $('stashBig'),
-        stashText = $('stashText'), stashBtn = $('stashBtn');
+        stashText = $('stashText'), stashBtn = $('stashBtn'),
+        photoBtn = $('photoBtn'), photoBox = $('photoBox'), photoClose = $('photoClose'),
+        shotsBox = $('shots'), photoAdd = $('photoAdd'), photoHint = $('photoHint'),
+        photoInput = $('photoInput');
 
   const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
   const C = { mine: '#ff5f8d', yours: '#5ec8ff', gold: '#ffd76e' };
@@ -681,7 +748,7 @@
 
   // 版本号只写在这一处，登录页和说明面板里的都从这里填。
   // 服务端那边的信息不在这个页面里，全都挪去了 /debug（只读，不进房间）
-  const VERSION = '1.3.5';
+  const VERSION = '1.3.6';
   $('gateVer').textContent = 'v' + VERSION;
   $('helpVer').textContent = 'v' + VERSION;
 
@@ -1121,6 +1188,217 @@
     }
   }
 
+  /* ---- 照片：对方的照片跟小爱心一样从底下往上飘 ---- */
+  // 清单由服务端给（photo/<名字>/ 里的文件），有人上传或删除时整份重发。
+  // 平时只飘对方的；同频那一下两个人的混在一起飘一阵
+  const PHOTO_EVERY = 3600;   // 平均隔多久飘一张，毫秒
+  const PHOTO_RISE  = 17;     // 从底下飘到顶上要多少秒，越大越慢
+  const PHOTO_BURST = 6;      // 同频那一下最多一起飘几张
+  const PHOTO_BURST_GAP = 9000;  // 连着同频的话，隔这么久才再飘一阵。比一阵飘完的时间长一点，免得越堆越多
+  const PHOTO_EDGE  = 1280;   // 上传前把长边缩到这么多像素
+  let photos = [], photoBag = [], photoTimer = null, photoBurstAt = 0;
+
+  const photoKey = p => p.owner + '/' + p.file;
+  function photoUrl(p) {
+    return '/photo/file?key=' + encodeURIComponent(myKey) + ROOM +
+           '&owner=' + encodeURIComponent(p.owner) + '&file=' + encodeURIComponent(p.file);
+  }
+
+  function shuffled(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // 洗牌抽：一轮里每张都出场过才重洗，比纯随机少些「刚飘过又来」
+  function photoPick(pool) {
+    const keys = pool.map(photoKey);
+    photoBag = photoBag.filter(k => keys.includes(k));   // 删掉了的，袋子里也去掉
+    if (!photoBag.length) photoBag = shuffled(keys);
+    const k = photoBag.shift();
+    return pool.find(p => photoKey(p) === k);
+  }
+
+  // opt.big：同频那一阵，大一些、飘得快一些；opt.x：横向位置 0~1；opt.delay：错开出场
+  function photoMote(p, opt) {
+    opt = opt || {};
+    const d = doc();
+    if (!p || reduced || d.hidden || d.body.classList.contains('compact')) return;
+    const h = stage.clientHeight || 480;
+    const size = opt.big ? 88 + Math.random() * 36 : 58 + Math.random() * 30;
+    const x = opt.x != null ? opt.x : Math.random();
+
+    const el = d.createElement('span');
+    el.className = 'pmote' + (p.owner === myName ? '' : ' yours');
+    const inner = d.createElement('i');
+    const img = d.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    img.src = photoUrl(p);
+    inner.appendChild(img);
+    el.appendChild(inner);
+
+    el.style.left = 'calc((100% - ' + size.toFixed(0) + 'px) * ' + x.toFixed(3) + ')';
+    el.style.setProperty('--size', size.toFixed(0) + 'px');
+    el.style.setProperty('--ty', '-' + (h + size * 2.6 + 40).toFixed(0) + 'px');
+    el.style.setProperty('--dur', ((opt.big ? 8 : PHOTO_RISE) * (0.85 + Math.random() * 0.3)).toFixed(1) + 's');
+    el.style.setProperty('--delay', (opt.delay || 0) + 'ms');
+    el.style.setProperty('--sway', (3 + Math.random() * 2.5).toFixed(1) + 's');
+    el.style.setProperty('--sx', (6 + Math.random() * 12).toFixed(0) + 'px');
+    el.style.setProperty('--rot', (2 + Math.random() * 6).toFixed(0) + 'deg');
+    el.style.setProperty('--peak', opt.big ? '0.95' : (0.6 + Math.random() * 0.2).toFixed(2));
+
+    el.addEventListener('animationend', e => {
+      if (e.animationName === 'moteRise') el.remove();
+    });
+    // 先解码好再放上去，免得飘出来一个空框。取不到（刚被删掉）就算了
+    img.decode().then(() => motesBox.appendChild(el), () => {});
+  }
+
+  function photoLoop() {
+    if (photoTimer || reduced) return;
+    const next = () => {
+      photoTimer = setTimeout(() => {
+        const pool = photos.filter(p => p.owner !== myName);
+        if (pool.length) photoMote(photoPick(pool));
+        next();
+      }, PHOTO_EVERY * (0.6 + Math.random() * 0.8));
+    };
+    next();
+  }
+
+  // 同频那一下：两个人的照片混在一起，挑几张横向分散开，一起往上飘。
+  // 你来我往地点，同频会一次接一次地来；照片跟着一阵接一阵就糊成一片了，所以这儿压着点频率 ——
+  // 上一阵还没飘完就不再放新的，同频本身的金光、火花、提示音照旧，只是照片不重复冒
+  function photoBurst() {
+    const now = Date.now();
+    if (now - photoBurstAt < PHOTO_BURST_GAP) return;
+    photoBurstAt = now;
+
+    const pick = shuffled(photos).slice(0, PHOTO_BURST);
+    pick.forEach((p, i) => photoMote(p, {
+      big: true,
+      x: (i + 0.2 + Math.random() * 0.6) / pick.length,
+      delay: i * 160 + Math.floor(Math.random() * 120),
+    }));
+  }
+
+  function photoApply(d) {
+    photos = Array.isArray(d.list) ? d.list : [];
+    // 刚传上来的那张立刻飘一次：对方那边是「刚收到一张」，自己这边就当上传成功的回执
+    if (d.add) photoMote(d.add, { big: true, x: 0.2 + Math.random() * 0.6 });
+    renderShots();
+  }
+
+  /* ---- 照片面板：上传、看自己传过哪些、删掉 ---- */
+  let photoMsg = '', uploading = false;
+  const photoOpen = () => !photoBox.classList.contains('hide');
+
+  function setPhotoSheet(open) {
+    photoBox.classList.toggle('hide', !open);
+    if (open) { if (!uploading) photoMsg = ''; renderShots(); photoClose.focus(); } else heart.focus();
+  }
+
+  function photoSay(msg) { photoMsg = msg; photoHint.textContent = msg; }
+
+  function renderShots() {
+    if (!photoOpen()) return;
+    const d = doc();
+    const mine = photos.filter(p => p.owner === myName);
+    shotsBox.textContent = '';
+
+    if (!mine.length) {
+      const p = d.createElement('p');
+      p.className = 'track-empty';
+      p.textContent = '尚未上传照片。上传后，你的照片会在对方的屏幕上从下向上飘过；触发同频时，双方的照片一同飘出。';
+      shotsBox.appendChild(p);
+    }
+
+    mine.slice().reverse().forEach(ph => {       // 新传的排前面
+      const box = d.createElement('div');
+      box.className = 'shot';
+      const img = d.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = photoUrl(ph);
+      const del = d.createElement('button');
+      del.textContent = '×';
+      del.title = '删除这张照片';
+      del.setAttribute('aria-label', '删除这张照片');
+      del.addEventListener('click', () => {
+        if (confirm('删除这张照片？对方那边也将不再显示。')) wsSend({ t: 'photo', act: 'delete', file: ph.file });
+      });
+      box.appendChild(img);
+      box.appendChild(del);
+      shotsBox.appendChild(box);
+    });
+
+    photoAdd.disabled = uploading;
+    photoHint.textContent = photoMsg || '你 ' + mine.length + ' 张 · 对方 ' + (photos.length - mine.length) + ' 张';
+  }
+
+  // 手机原图动辄几 MB，先在本机把长边缩到 PHOTO_EDGE、转成 JPEG 再传。
+  // 画到 canvas 上就只剩像素，拍摄地点之类的 EXIF 顺带去掉了
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      try { await img.decode(); } catch (e) { throw new Error('无法读取该图片'); }
+      const k = Math.min(1, PHOTO_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const g = c.getContext('2d');
+      g.fillStyle = '#0d0b18';          // 透明的 PNG 转成 JPEG 会是黑底，干脆铺成页面的底色
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+      if (!blob) throw new Error('无法读取该图片');
+      return blob;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  const PHOTO_ERR = {
+    400: '当前名字包含无法用作文件夹名的字符',
+    409: '该连接已被顶替，请刷新页面',
+    413: '图片过大',
+    415: '不支持的图片格式',
+    507: '照片数量已达上限',
+  };
+
+  async function uploadPhotos(files) {
+    files = [...files];
+    if (!files.length || uploading) return;
+    if (!myId) return photoSay('尚未连接到服务器，请稍后重试');
+    uploading = true;
+    photoAdd.disabled = true;
+    let ok = 0, err = '';
+    for (let i = 0; i < files.length; i++) {
+      photoSay('正在上传 ' + (i + 1) + ' / ' + files.length);
+      try {
+        const blob = await shrink(files[i]);
+        const r = await fetch('/photo/upload?key=' + encodeURIComponent(myKey) + '&id=' + myId + ROOM, {
+          method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
+        });
+        if (r.status === 410) { rejoin(); throw new Error('连接已断开，请重试'); }
+        if (!r.ok) throw new Error(PHOTO_ERR[r.status] || '上传失败（' + r.status + '）');
+        ok++;
+      } catch (e) {
+        err = e instanceof TypeError ? '网络连接失败' : (e && e.message) || '上传失败';
+      }
+    }
+    uploading = false;
+    photoAdd.disabled = false;
+    photoInput.value = '';            // 同一张删了再传一次，也得触发 change
+    photoSay(!err ? '已上传 ' + ok + ' 张' : ok ? '已上传 ' + ok + ' 张，其余失败：' + err : err);
+  }
+
   // 重新播放动画要先把类摘掉、强制回流，否则连点第二下不会有反应
   function popHeart(soft) {
     if (reduced) return;
@@ -1160,6 +1438,7 @@
     ring(C.gold);
     setTimeout(() => ring(C.gold), 180);
     sparks(C.gold, 30, 1.5, 34);
+    photoBurst();
 
     if (navigator.vibrate) navigator.vibrate([16, 50, 16, 50, 40]);
     tone([523, 659, 784, 1047], 0.9, 0.05);
@@ -1293,6 +1572,7 @@
       if (!gate.classList.contains('hide')) return;   // 还没进门
       if (!helpBox.classList.contains('hide')) return; // 说明面板开着
       if (pickerOpen()) return;                        // 选歌清单开着
+      if (photoOpen()) return;                         // 照片面板开着
       e.preventDefault();
       if (!e.repeat) holdStart();
     });
@@ -1511,6 +1791,9 @@
     } else if (ev === 'music') {
       bgmApply(d);
 
+    } else if (ev === 'photos') {
+      photoApply(d);
+
     } else if (ev === 'stash') {
       playStash(d);
 
@@ -1601,6 +1884,7 @@
     if (pipWin) { pipWin.focus(); return; }
     setHelp(false);
     setPicker(false);
+    setPhotoSheet(false);
 
     pipWin = await documentPictureInPicture.requestWindow({ width: 200, height: 200 });
     pipWin.document.head.appendChild(document.getElementById('app-css').cloneNode(true));
@@ -1634,6 +1918,12 @@
   pickBox.addEventListener('click', e => { if (e.target === pickBox) setPicker(false); });
   // 换一首之后清单还开着，不合意可以接着换
   pickSkip.addEventListener('click', () => { wsSend({ t: 'music', act: 'skip' }); bgmKick(); });
+
+  photoBtn.addEventListener('click', () => setPhotoSheet(true));
+  photoClose.addEventListener('click', () => setPhotoSheet(false));
+  photoBox.addEventListener('click', e => { if (e.target === photoBox) setPhotoSheet(false); });
+  photoAdd.addEventListener('click', () => photoInput.click());
+  photoInput.addEventListener('change', () => uploadPhotos(photoInput.files));
 
   /* ---- 一键同频模式：只有 /test 有 ---- */
   // 服务端往 test 房间里塞一个不需要浏览器的假 TA。它在名单里，所以这边立刻
@@ -1673,6 +1963,7 @@
     if (e.key !== 'Escape') return;
     if (helpOpen()) setHelp(false);
     else if (pickerOpen()) setPicker(false);
+    else if (photoOpen()) setPhotoSheet(false);
   });
 
   /* ================= 进门 ================= */
@@ -1715,6 +2006,7 @@
     } catch (e) {}
     gate.classList.add('hide');
     motesOn(true);
+    photoLoop();
     connect();
     bgmLoad();      // 先把曲目清单拿回来，等 TA 一上线就能立刻响
 
