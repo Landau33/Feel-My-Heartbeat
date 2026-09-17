@@ -13,7 +13,7 @@ const crypto = require('crypto');
 
 // 版本号以 package.json 为准，代码里不再各写一份。
 // 升版本只改 package.json（或用 npm version）
-let VERSION = '1.3.6';
+let VERSION = '1.3.7';
 try { VERSION = require('./package.json').version || VERSION; } catch (e) {}
 
 const PORT = process.env.PORT || 8787;
@@ -30,6 +30,10 @@ const ROOM_KEY = process.env.ROOM_KEY || 'change-me';
 // 历史纸条，知道房间口令不等于能看这些。没设 DEBUG_KEY 就等于把调试台关掉：
 // /state、/history、/who 一律 401，那一页的口令框谁也开不了。
 const DEBUG_KEY = process.env.DEBUG_KEY || '';
+
+// 调试台还按 IP 上锁：只有这些地址能打开 /debug、能用调试口令，逗号分隔。
+// 本机直接访问（localhost）总是放行；没设就只剩本机能进
+const DEBUG_IPS = (process.env.DEBUG_IPS || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const MAX_CLIENTS = 4;
 const SYNC_WINDOW = 3000;      // 两人在这个间隔内先后点击，算「同频」
@@ -495,7 +499,17 @@ function sameKey(given, want) {
 function keyOk(given) { return sameKey(given, ROOM_KEY); }
 
 // 调试口令：只有调试台那几个接口认它，房间口令在这儿不作数
-function debugKeyOk(given) { return sameKey(given, DEBUG_KEY); }
+function debugKeyOk(given, req) { return debugIpOk(req) && sameKey(given, DEBUG_KEY); }
+
+// 走隧道的请求 socket 上也是 127.0.0.1，只能靠 cf-connecting-ip 分辨；
+// 这个头只在走隧道时才信，局域网直连的照 socket 地址算，免得自己填个头就混进来
+function debugIpOk(req) {
+  const sock = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const local = sock === '127.0.0.1' || sock === '::1';
+  const cf = req.headers['cf-connecting-ip'];
+  if (local && !cf) return true;
+  return DEBUG_IPS.includes(local ? String(cf).trim() : sock);
+}
 
 // 原样收二进制（上传照片用），超过 limit 给 null
 function readRaw(req, limit) {
@@ -786,6 +800,8 @@ const server = http.createServer(async (req, res) => {
   // 调试台。跟主页面完全分开的一页，只看不动：它不 join、不算在线人数，
   // 也没有任何能改到房间的按钮
   if (url.pathname === '/debug' || url.pathname === '/debug.html') {
+    // 不在名单里的，连这一页有没有都不让知道
+    if (!debugIpOk(req)) { res.writeHead(404); return res.end(); }
     fs.readFile(DEBUG_FILE, (err, buf) => {
       if (err) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -800,7 +816,7 @@ const server = http.createServer(async (req, res) => {
   // 验口令。?for=debug 验的是调试口令，其余（主页面登录）验房间口令
   if (url.pathname === '/check') {
     const forDebug = url.searchParams.get('for') === 'debug';
-    const ok = forDebug ? debugKeyOk(url.searchParams.get('key'))
+    const ok = forDebug ? debugKeyOk(url.searchParams.get('key'), req)
                         : keyOk(url.searchParams.get('key'));
     if (!ok) { res.writeHead(401, { 'Cache-Control': 'no-store' }); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -810,7 +826,7 @@ const server = http.createServer(async (req, res) => {
   // 调试台的 curl 版，认调试口令
   //   curl "http://localhost:8787/who?key=你的调试口令"
   if (url.pathname === '/who') {
-    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
     const room = roomOf(url.searchParams.get('room'));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({
@@ -842,7 +858,7 @@ const server = http.createServer(async (req, res) => {
   // 服务端此刻的全貌，给 /debug 用，认调试口令。纯读，调它不会改变任何东西
   //   curl "http://localhost:8787/state?key=你的调试口令"
   if (url.pathname === '/state') {
-    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
     const room = roomOf(url.searchParams.get('room'));
     const store = room.store;
     const now = Date.now();
@@ -951,7 +967,7 @@ const server = http.createServer(async (req, res) => {
   // 房间口令和调试口令都认：调试台要拿这个接口画缩略图，它手里只有调试口令
   if (url.pathname === '/photo/file' && (req.method === 'GET' || req.method === 'HEAD')) {
     const picKey = url.searchParams.get('key');
-    if (!keyOk(picKey) && !debugKeyOk(picKey)) { res.writeHead(401); return res.end(); }
+    if (!keyOk(picKey) && !debugKeyOk(picKey, req)) { res.writeHead(401); return res.end(); }
     const room = roomOf(url.searchParams.get('room'));
     const owner = url.searchParams.get('owner') || '';
     const file = url.searchParams.get('file') || '';
@@ -985,7 +1001,7 @@ const server = http.createServer(async (req, res) => {
   // 所有人的照片，给 /debug 用，认调试口令。按人分组，带大小和时间
   //   curl "http://localhost:8787/photos?key=你的调试口令"
   if (url.pathname === '/photos') {
-    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
     const room = roomOf(url.searchParams.get('room'));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(photoDetail(room)));
@@ -996,7 +1012,7 @@ const server = http.createServer(async (req, res) => {
   //   curl -X POST "http://localhost:8787/photo/remove?key=你的调试口令&owner=名字&file=xxx.jpg"
   //   curl -X POST "http://localhost:8787/photo/remove?key=你的调试口令&owner=名字&all=1"
   if (url.pathname === '/photo/remove' && req.method === 'POST') {
-    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
     const owner = url.searchParams.get('owner') || '';
     const file = url.searchParams.get('file') || '';
     const all = url.searchParams.get('all') === '1';
@@ -1029,7 +1045,7 @@ const server = http.createServer(async (req, res) => {
   //   curl "http://localhost:8787/history?key=你的调试口令"
   //   curl "http://localhost:8787/history?key=你的调试口令&date=20260727"
   if (url.pathname === '/history') {
-    if (!debugKeyOk(url.searchParams.get('key'))) { res.writeHead(401); return res.end(); }
+    if (!debugKeyOk(url.searchParams.get('key'), req)) { res.writeHead(401); return res.end(); }
     const dates = historyDates();
     const date = url.searchParams.get('date');
     let body;
@@ -1192,5 +1208,6 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log('');
     console.log('  ⚠ DEBUG_KEY 和 ROOM_KEY 一样，调试台等于没单独上锁');
   }
+  if (DEBUG_KEY) console.log('  调试台放行的 IP：' + (DEBUG_IPS.length ? DEBUG_IPS.join(', ') + '，以及本机' : '只有本机'));
   console.log('');
 });

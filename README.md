@@ -13,7 +13,7 @@
 | 角色 | 说明 | 命令 | 端口 |
 |------|------|------|------|
 | **服务器** | Node 服务本体，负责保存计数、转发消息 | `node server.js` | 本机 `8787` |
-| **Cloudflare 隧道** | 将本机 8787 端口暴露到公网，并分配一个 `https://xxx.trycloudflare.com` 地址 | `cloudflared tunnel --url http://localhost:8787` | — |
+| **Cloudflare 隧道** | 将本机 8787 端口暴露到公网。临时隧道分配随机的 `https://xxx.trycloudflare.com` 地址；永久隧道使用自己的域名 | 见「公网访问」 | — |
 
 ---
 
@@ -30,6 +30,7 @@ cp .env.example .env
 |------|------|-----------|
 | `ROOM_KEY` | 进入房间的口令，需要分发给对方 | 回退到默认值 `change-me`，启动时输出警告 |
 | `DEBUG_KEY` | `/debug` 调试台专用口令，不对外分发 | 调试台关闭（`/state`、`/history`、`/who`、`/photos` 一律返回 401） |
+| `DEBUG_IPS` | 允许打开 `/debug`、使用调试口令的 IP，逗号分隔；本机（localhost）始终放行 | 仅本机可用调试台 |
 | `PORT` | 服务端口 | `8787` |
 
 两个口令不应设置为相同值，相同时启动会输出警告。下文出现的 `123456`、`654321` 均为示例，请替换为实际值。
@@ -67,6 +68,15 @@ ROOM_KEY=123456 DEBUG_KEY=654321 PORT=8787 nohup node server.js > server.log 2>&
 
 ## 公网访问
 
+隧道有两种启动方式，任选其一：
+
+| 方式 | 地址 | 适用场景 |
+|---|---|---|
+| **临时隧道**（quick tunnel） | 随机的 `https://xxx.trycloudflare.com`，每次重启都会变 | 无需域名，临时使用 |
+| **永久隧道**（命名隧道） | 自己的域名，例如 `https://feelmyheartbeat.com`，重启不变 | 长期使用 |
+
+### 方式一：临时隧道
+
 ```bash
 # 1) 停止旧隧道
 pkill -f "cloudflared tunnel"
@@ -97,10 +107,118 @@ sleep 6 && grep -o 'https://.*trycloudflare.com' tunnel.log | head -1
 
 **重启 node 不需要重启 cloudflared**，隧道只绑定端口，不绑定进程。
 
+### 方式二：永久隧道
+
+前提：已拥有一个域名，且该域名的 DNS 托管在 Cloudflare（NS 指向 Cloudflare）。
+
+**1) 创建隧道并绑定域名**（只需执行一次）
+
+```bash
+cloudflared tunnel login                       # 浏览器中选择域名并授权，生成 ~/.cloudflared/cert.pem
+cloudflared tunnel create love                 # 生成 ~/.cloudflared/<隧道ID>.json，该文件不可外传
+cloudflared tunnel route dns love feelmyheartbeat.com
+cloudflared tunnel route dns love www.feelmyheartbeat.com
+```
+
+**2) 编写 `~/.cloudflared/config.yml`**
+
+```yaml
+tunnel: <隧道ID>
+credentials-file: /home/<用户名>/.cloudflared/<隧道ID>.json
+no-autoupdate: true
+
+ingress:
+  - hostname: feelmyheartbeat.com
+    service: http://localhost:8787
+  - hostname: www.feelmyheartbeat.com
+    service: http://localhost:8787
+  - service: http_status:404
+```
+
+检查配置：`cloudflared tunnel ingress validate`。
+
+**3) 以 systemd 用户服务常驻**（开机自启、异常退出后自动拉起）
+
+`~/.config/systemd/user/love-server.service`：
+
+```ini
+[Unit]
+Description=Feel My Heartbeat 服务器
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=<项目目录>
+EnvironmentFile=<项目目录>/.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+`~/.config/systemd/user/love-tunnel.service`：
+
+```ini
+[Unit]
+Description=Cloudflare 隧道 (Feel My Heartbeat)
+After=network-online.target love-server.service
+Wants=love-server.service
+
+[Service]
+Type=simple
+ExecStart=/home/<用户名>/.local/bin/cloudflared tunnel --config /home/<用户名>/.cloudflared/config.yml --metrics 127.0.0.1:20241 run love
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now love-server love-tunnel
+loginctl enable-linger $USER                   # 未登录时也保持运行
+
+# 日常操作
+systemctl --user restart love-server           # 修改 server.js 或 .env 之后
+systemctl --user status love-server love-tunnel
+journalctl --user -u love-server -f            # 查看日志
+curl -s http://127.0.0.1:20241/ready           # 隧道状态，readyConnections 大于 0 即为正常
+```
+
+> ⚠️ 使用 systemd 管理后，**不要再手动执行 `node server.js` 或 `./restart_server.sh`**：
+> 手动启动的进程会占用 8787 端口，systemd 中的服务将因 `EADDRINUSE` 反复启动失败。
+> 同理，「一键重启」中的 `pkill -f "cloudflared tunnel"` 也会结束永久隧道（systemd 会在 5 秒后重新拉起）。
+
+**4) 安全设置**
+
+固定域名会被公开的证书透明日志收录，上线后数小时内即会出现自动扫描器
+（请求 `/.git/config`、`/.env`、`/server-status` 等路径）。本服务对这些路径一律返回 404，
+但以下几项仍应设置：
+
+- **`DEBUG_IPS`**：调试台只对列出的 IP 开放。不在名单内的来源，`/debug` 返回 404，
+  调试口令对 `/state`、`/who`、`/history`、`/photos`、`/photo/remove` 等接口一律无效（返回 401）。
+  本机直接访问 `localhost:8787` 始终放行。
+  经隧道的请求以 Cloudflare 提供的 `CF-Connecting-IP` 判断来源；局域网直连的请求以连接地址判断，
+  不接受该请求头，以防伪造。
+  ```bash
+  # .env
+  DEBUG_IPS=203.0.113.7,2001:db8::1
+  ```
+  更换网络（宿舍、热点、VPN）后公网 IP 会变化，需要将新 IP 加入后重启 node。
+  查询当前公网 IP：`curl ifconfig.me`（若网络走 IPv6，需填写 IPv6 地址）。
+- **口令强度**：`ROOM_KEY` 与 `DEBUG_KEY` 均应为较长的随机字符串（例如 `openssl rand -hex 16`），
+  不要使用生日等短数字 —— 服务端不限制尝试次数。
+- **访问统计**：Cloudflare 控制台 → 域名 → Analytics 中可以查看请求量、来源国家、客户端 IP 与 User-Agent 的汇总。
+
+`DEBUG_IPS` 对临时隧道同样生效。
+
 ### 对方的使用方式
 
 1. 确认两个进程均在运行（见「运行状态检查」）。
-2. 获取当前的 `https://xxx.trycloudflare.com` 地址。
+2. 获取访问地址：临时隧道为当前的 `https://xxx.trycloudflare.com`，永久隧道为自己的域名。
 3. 将**地址**与**口令**发送给对方。
 4. 对方在手机或电脑浏览器中打开该地址，输入口令进入房间。
 5. 自己使用相同的地址与口令进入，双方即可连通。
@@ -167,6 +285,7 @@ echo "口令：123456"
 ## 调试台与测试房间
 
 **`/debug`** — 浏览器打开 `http://localhost:8787/debug`，输入 `DEBUG_KEY`（房间口令在此无效，每次访问都需要输入）。
+经公网访问时，仅 `DEBUG_IPS` 中的 IP 可以打开，其余一律返回 404。
 每 5 秒刷新一次，展示在线连接、被断开的连接、计数、暂存队列、纸条记录、照片、曲目与服务端参数。
 顶栏可切换观察「真房间／test 房间」。
 
@@ -227,8 +346,9 @@ curl "http://localhost:8787/history?key=你的调试口令&date=20260727"
 
 | 症状 | 可能原因 | 处理方式 |
 |---|---|---|
-| 对方反馈地址无法打开 | 隧道地址已变更，或隧道未运行 | 按「公网访问」重启隧道，发送新地址 |
+| 对方反馈地址无法打开 | 临时隧道：地址已变更，或隧道未运行；永久隧道：隧道未连上 | 临时隧道按「方式一」重启并发送新地址；永久隧道执行 `systemctl --user restart love-tunnel` |
 | 可以打开但提示口令错误 | 口令需要完全一致 | 核对 `.env` 中的 `ROOM_KEY` |
+| 经公网打开 `/debug` 显示 404 | 当前 IP 不在 `DEBUG_IPS` 中 | `curl ifconfig.me` 查询当前 IP，加入 `.env` 的 `DEBUG_IPS` 后重启 node |
 | `/debug` 输入口令后无法进入 | 该页面校验 `DEBUG_KEY`，房间口令无效；也可能未设置 | 检查启动日志中的警告，在 `.env` 中补充后重启 |
 | 可以打开但心跳无响应 | 服务端未运行 | 按「启动」重新启动 |
 | 登录页提示版本不一致 | 只替换了部分文件，或未重启 node | 对齐版本后重启 node，两端刷新页面 |
