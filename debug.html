@@ -190,6 +190,11 @@
   </section>
 
   <section>
+    <h2>Wrong Password Attempts <b id="gN">–</b></h2>
+    <div class="box" id="gBox"></div>
+  </section>
+
+  <section>
     <h2>Counters</h2>
     <div class="box"><dl id="sBox"></dl></div>
   </section>
@@ -356,6 +361,17 @@
       { h: 'UA',     v: c => c.ua, cls: 'wrap' },
     ], d.clients);
 
+    // 口令错过的 IP
+    const kg = d.keyGuard || [];
+    $('gN').textContent = kg.filter(g => g.lockedSec).length + ' locked';
+    table($('gBox'), [
+      { h: 'IP',           v: g => g.ip },
+      { h: 'Locked for',   v: g => g.lockedSec ? dur(g.lockedSec) : '–', cls: 'warn' },
+      { h: 'Recent fails', v: g => g.recentFails + ' / ' + d.config.failMax },
+      { h: 'Lockouts',     v: g => g.strikes },
+      { h: 'Last try',     v: g => g.lastText },
+    ], kg);
+
     // 被顶掉的
     $('eN').textContent = d.evicted.length;
     table($('eBox'), [
@@ -416,6 +432,8 @@
       ['A poll hangs at most', c.holdMs + ' ms'],
       ['Silent this long = gone', c.clientTimeout + ' ms'],
       ['Messages per 10s', c.msgCap],
+      ['Wrong passwords before lockout', c.failMax + ' in ' + dur(c.failWindow / 1000)],
+      ['First lockout', dur(c.lockBase / 1000) + ', doubling each time'],
     ]);
 
     $('raw').textContent = JSON.stringify(d, null, 2);
@@ -695,6 +713,10 @@
   async function openView(k) {
     // for=debug：验的是调试口令（DEBUG_KEY），不是房间口令
     const r = await fetch('/check?for=debug&key=' + q(k));
+    if (r.status === 429) {
+      throw new Error('Too many wrong tries, wait ' +
+        Math.ceil((Number(r.headers.get('Retry-After')) || 60) / 60) + ' min');
+    }
     if (!r.ok) throw new Error('Wrong password');
     myKey = k;
     gate.classList.add('hide');

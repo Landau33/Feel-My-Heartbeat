@@ -13,7 +13,7 @@ const crypto = require('crypto');
 
 // 版本号以 package.json 为准，代码里不再各写一份。
 // 升版本只改 package.json（或用 npm version）
-let VERSION = '1.3.8';
+let VERSION = '1.3.9';
 try { VERSION = require('./package.json').version || VERSION; } catch (e) {}
 
 const PORT = process.env.PORT || 8787;
@@ -593,6 +593,63 @@ function sameKey(given, want) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// ---------- 口令尝试次数 ----------
+// 同一个 IP 短时间里输错太多次就整个锁住：锁着的时候连对的口令也不认，
+// 不然「对的放行、错的 429」本身就等于告诉对方猜中了。
+// 每锁一次，下一次锁的时间翻倍；一整天没再犯就从头算。本机访问不受限
+const FAIL_MAX = 10;                  // 这么多次错
+const FAIL_WINDOW = 10 * 60000;       // 在这段时间里
+const LOCK_BASE = 15 * 60000;         // 第一次锁这么久
+const LOCK_MAX = 24 * 3600000;        // 最长锁这么久
+const GUARD_CAP = 20000;              // 最多记这么多个 IP，超了丢最久没动静的
+const guard = new Map();              // ip -> { fails: [时间…], until, strikes, last }
+
+// 还要锁多少毫秒，没锁给 0
+function lockedFor(ip) {
+  const g = guard.get(ip);
+  return g ? Math.max(0, g.until - Date.now()) : 0;
+}
+
+// 记一次口令尝试：没带口令、或者带的是房间口令／调试口令，都不算错
+function noteKey(ip, given) {
+  if (ip === 'local' || given == null) return;
+  if (keyOk(given) || sameKey(given, DEBUG_KEY)) return;
+  const now = Date.now();
+  let g = guard.get(ip);
+  if (!g) {
+    if (guard.size >= GUARD_CAP) guard.delete(guard.keys().next().value);
+    g = { fails: [], until: 0, strikes: 0, last: 0 };
+  }
+  guard.delete(ip); guard.set(ip, g);          // 挪到最后，Map 的顺序就是最近动静的顺序
+  if (g.strikes && now - Math.max(g.until, g.last) > LOCK_MAX) g.strikes = 0;
+  g.last = now;
+  g.fails = g.fails.filter(t => now - t < FAIL_WINDOW);
+  g.fails.push(now);
+  if (g.fails.length >= FAIL_MAX) {
+    g.strikes++;
+    g.until = now + Math.min(LOCK_BASE * 2 ** (g.strikes - 1), LOCK_MAX);
+    g.fails = [];
+    console.log('  口令错太多次，锁住 ' + ip + ' ' + Math.round((g.until - now) / 60000) + ' 分钟（第 ' + g.strikes + ' 次）');
+  }
+}
+
+// 锁着就回 429 并返回 true
+function refuseIfLocked(res, ip) {
+  const wait = lockedFor(ip);
+  if (!wait) return false;
+  res.writeHead(429, { 'Retry-After': String(Math.ceil(wait / 1000)), 'Cache-Control': 'no-store' });
+  res.end();
+  return true;
+}
+
+// 过了很久没动静的就忘掉
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, g] of guard) {
+    if (g.until < now && now - Math.max(g.until, g.last) > LOCK_MAX) guard.delete(ip);
+  }
+}, 10 * 60000).unref();
+
 // 房间口令：主页面和一切跟房间有关的接口
 function keyOk(given) { return sameKey(given, ROOM_KEY); }
 
@@ -899,6 +956,13 @@ const server = http.createServer(async (req, res) => {
   const t0 = Date.now();
   res.on('close', () => logAccess(req, res, url, t0));
 
+  // 网址上带了口令的，先过尝试次数这一关。/send、/leave 的口令在 body 里，到那儿再过
+  const ip = clientIp(req);
+  if (url.searchParams.has('key')) {
+    if (refuseIfLocked(res, ip)) return;
+    noteKey(ip, url.searchParams.get('key'));
+  }
+
   // /test 送的是同一个 index.html，一个字都不差 —— 页面自己看地址栏，
   // 发现是 /test 就把所有请求打上 room=test，于是进的是那个内存房间
   if (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/test') {
@@ -1008,7 +1072,19 @@ const server = http.createServer(async (req, res) => {
         maxClients: MAX_CLIENTS, syncWindow: SYNC_WINDOW, maxNote: MAX_NOTE,
         maxStashNotes: MAX_STASH_NOTES, holdMs: HOLD_MS,
         clientTimeout: CLIENT_TIMEOUT, msgCap: MSG_CAP,
+        failMax: FAIL_MAX, failWindow: FAIL_WINDOW, lockBase: LOCK_BASE,
       },
+      // 口令错过的 IP：正锁着的，和最近错过但还没到次数的
+      keyGuard: [...guard]
+        .filter(([, g]) => g.until > now || g.fails.some(t => now - t < FAIL_WINDOW))
+        .map(([ip, g]) => ({
+          ip,
+          lockedSec: Math.max(0, Math.round((g.until - now) / 1000)),
+          recentFails: g.fails.filter(t => now - t < FAIL_WINDOW).length,
+          strikes: g.strikes,
+          lastText: human(g.last),
+        }))
+        .sort((a, b) => b.lockedSec - a.lockedSec || b.recentFails - a.recentFails),
       clients: connInfo(room),
       // 被顶掉的连接还记着一小会儿，「怎么又多出一台」多半得看这里
       evicted: [...room.evicted].map(([id, e]) => ({ id, why: e.why, agoSec: Math.round((now - e.t) / 1000) })),
@@ -1276,6 +1352,8 @@ const server = http.createServer(async (req, res) => {
   // 发消息
   if (url.pathname === '/send' && req.method === 'POST') {
     const data = await readBody(req, 4000);
+    if (refuseIfLocked(res, ip)) return;
+    noteKey(ip, data.key);
     if (!keyOk(data.key)) { res.writeHead(401); return res.end(); }
     const room = roomOf(data.room);
     const sendId = String(data.id || '');
@@ -1290,6 +1368,8 @@ const server = http.createServer(async (req, res) => {
   // 主动离开（关页面时用 sendBeacon 打一枪）
   if (url.pathname === '/leave' && req.method === 'POST') {
     const data = await readBody(req, 500);
+    if (refuseIfLocked(res, ip)) return;
+    noteKey(ip, data.key);
     if (keyOk(data.key)) {
       const room = roomOf(data.room);
       const c = [...room.clients].find(x => x.id === String(data.id || ''));

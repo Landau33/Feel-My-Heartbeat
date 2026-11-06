@@ -85,26 +85,26 @@
   /* 整个背景里缓缓往上冒的小爱心。一个人的时候只有你的粉色，
      TA 也在就一半粉一半蓝；中间爆开同频的那一下，全部跟着变金色 */
   .motes { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  /* 上升走 translate、左右摇走 transform，两条动画挂在同一个元素上互不打架，
+     不用再套一层 <i>：在飘的元素和合成层都少一半 */
   .mote {
     position: absolute; bottom: -8%;
     width: var(--size); height: var(--size);
-    animation: moteRise var(--dur) linear forwards;
+    animation: moteRise var(--dur) linear forwards,
+               moteSway var(--sway) ease-in-out infinite alternate;
     color: var(--mine);
   }
   .mote.yours { color: var(--yours); }
-  .mote path { fill: currentColor; transition: fill 260ms ease; }
+  /* 变金不做渐变：几十颗各占一层，渐变那 0.26 秒每颗每帧都得重画一遍，正好压在同频那一下 */
+  .mote path { fill: currentColor; }
   /* 金色只挂在 stage 上，同频那 2 秒一过，颜色自己就回来了 */
   #stage.synced .mote { color: var(--gold); }
-  .mote i {                                   /* 外层管上升，内层管左右摇，互不打架 */
-    display: block; width: 100%; height: 100%;
-    animation: moteSway var(--sway) ease-in-out infinite alternate;
-  }
   .mote svg { width: 100%; height: 100%; display: block; }
   @keyframes moteRise {
-    0%   { transform: translateY(0);         opacity: 0; }
+    0%   { translate: 0 0;         opacity: 0; }
     14%  { opacity: var(--peak); }
     74%  { opacity: var(--peak); }
-    100% { transform: translateY(var(--ty)); opacity: 0; }
+    100% { translate: 0 var(--ty); opacity: 0; }
   }
   @keyframes moteSway {
     from { transform: translateX(calc(var(--sx) * -1)) rotate(calc(var(--rot) * -1)); }
@@ -117,16 +117,15 @@
     position: absolute; bottom: calc(var(--size) * -1.3);
     width: var(--size); height: calc(var(--size) * 1.2);
     color: var(--mine);
-    animation: moteRise var(--dur) linear var(--delay, 0ms) both;
+    animation: moteRise var(--dur) linear var(--delay, 0ms) both,
+               moteSway var(--sway) ease-in-out infinite alternate;
   }
   .pmote.yours { color: var(--yours); }
   #stage.synced .pmote { color: var(--gold); }
-  .pmote i {
+  .pmote i {                                  /* 只管框和圆角，不再单独跑动画 */
     display: block; width: 100%; height: 100%;
     border: 2px solid currentColor; border-radius: 12px; overflow: hidden;
     background: var(--ink-soft); box-shadow: 0 4px 18px rgba(0,0,0,.45);
-    transition: border-color 260ms ease;
-    animation: moteSway var(--sway) ease-in-out infinite alternate;
   }
   .pmote img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .compact .pmote { display: none; }   /* 悬浮窗只有 200px 宽，照片一飘就把心挡住了 */
@@ -143,25 +142,14 @@
   .heart-btn.held { animation: pulse .38s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { transform: scale(.95); } 50% { transform: scale(1.06); } }
   .heart-btn:focus-visible { outline: 2px dashed var(--dim); outline-offset: 12px; border-radius: 50%; }
-  .heart-btn svg { width: 100%; height: 100%; display: block; transform-origin: 50% 56%; }
+  .heart-btn svg { width: 100%; height: 100%; display: block; }
 
-  /* 点一下：先被按扁，再弹过头，最后落回原位。
-     挂在 svg 上而不是按钮上，才不会跟按钮的呼吸/连发动画打架 */
-  .heart-btn.pop svg { animation: pop 440ms cubic-bezier(.28,.9,.36,1) both; }
-  @keyframes pop {
-    0%   { transform: scale(1)    translateY(0); }
-    18%  { transform: scale(.78)  translateY(2%); }
-    46%  { transform: scale(1.22) translateY(-2%); }
-    68%  { transform: scale(.94)  translateY(0); }
-    85%  { transform: scale(1.05) translateY(0); }
-    100% { transform: scale(1)    translateY(0); }
-  }
-  /* 连发时幅度收小，不然一直在跳 */
-  .heart-btn.pop.soft svg { animation: popSoft 200ms ease-out both; }
-  @keyframes popSoft {
-    0%   { transform: scale(1); }
-    35%  { transform: scale(.9); }
-    100% { transform: scale(1.03); }
+  /* 点一下的弹跳挂在 .beat 上（关键帧在脚本里的 popHeart），不跟按钮的呼吸/连发动画打架。
+     它常驻一层：以前弹跳一开始临时升一层、结束又降回去，每点一下连光晕带心整块重画两遍 */
+  .heart-btn .beat {
+    position: relative; display: block; width: 100%; height: 100%;
+    transform-origin: 50% 56%;
+    will-change: transform;
   }
   .heart-btn .core {
     fill: var(--mine);
@@ -170,14 +158,27 @@
   #stage.remote .heart-btn .core { fill: var(--yours); }
   #stage.synced .heart-btn .core { fill: var(--gold); }
 
-  /* 发光要挂在 <svg> 这个 HTML 盒子上，不能挂在里面的 path 上：
-     SVG 的 viewport 只有 24×24 且默认裁剪，光晕超出去会被切成一个同色的正方形 */
-  .heart-btn svg {
-    filter: drop-shadow(0 0 22px rgba(255,95,141,.45));
-    transition: filter .45s ease;
+  /* 光晕：粉、蓝、金三层各画一次就不再动，换颜色只是淡入淡出（合成器做，不用重画）。
+     以前是一个 drop-shadow 在三种之间过渡，对方每点一下、每次同频，大半径的模糊都得逐帧重算。
+     blur(r) 配实色的心形，跟 drop-shadow(0 0 r 颜色) 看着一样（截图逐像素比过）。
+     模糊挂在 <svg> 这个 HTML 盒子上，不能挂在 path 上：SVG 的 viewport 只有 24×24
+     且默认裁剪，光晕超出去会被切成一个同色的正方形 */
+  .heart-btn .glow {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity .45s ease;
+    will-change: opacity;
   }
-  #stage.remote .heart-btn svg { filter: drop-shadow(0 0 34px rgba(94,200,255,.6)); }
-  #stage.synced .heart-btn svg { filter: drop-shadow(0 0 46px rgba(255,215,110,.75)); }
+  .heart-btn .g-mine  svg { filter: blur(22px); }
+  .heart-btn .g-yours svg { filter: blur(34px); }
+  .heart-btn .g-gold  svg { filter: blur(46px); }
+  .heart-btn .g-mine  path { fill: rgba(255,95,141,.45); }
+  .heart-btn .g-yours path { fill: rgba(94,200,255,.6); }
+  .heart-btn .g-gold  path { fill: rgba(255,215,110,.75); }
+  .heart-btn .g-mine { opacity: 1; }
+  #stage.remote .heart-btn .g-mine  { opacity: 0; }
+  #stage.remote .heart-btn .g-yours { opacity: 1; }
+  #stage.synced .heart-btn .glow    { opacity: 0; }
+  #stage.synced .heart-btn .g-gold  { opacity: 1; }
 
   /* ---------- 粒子 ---------- */
   .ring {
@@ -507,7 +508,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .heart-btn, .aura { animation: none; }
-    .heart-btn.pop svg, .heart-btn.pop.soft svg { animation: none; }
     /* delay 也要一起清掉，否则时长压到 1ms 了还得挨个等着排队出场 */
     .spark, .ring { animation-duration: 1ms; animation-delay: 0ms; }
   }
@@ -530,9 +530,13 @@
   <div class="motes" id="motes"></div>
 
   <button class="heart-btn" id="heart" aria-label="发送心跳，长按可连续发送">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path class="core" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-    </svg>
+    <span class="beat">
+      <!-- 三层光晕里的心形由脚本照着下面这颗印 -->
+      <span class="glow g-mine"></span><span class="glow g-yours"></span><span class="glow g-gold"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="core" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+    </span>
   </button>
 
   <div class="top">
@@ -748,7 +752,7 @@
 
   // 版本号只写在这一处，登录页和说明面板里的都从这里填。
   // 服务端那边的信息不在这个页面里，全都挪去了 /debug（只读，不进房间）
-  const VERSION = '1.3.8';
+  const VERSION = '1.3.9';
   $('gateVer').textContent = 'v' + VERSION;
   $('helpVer').textContent = 'v' + VERSION;
 
@@ -1097,12 +1101,9 @@
     sparkTpl.className = 'spark';
     sparkTpl.appendChild(heartSvg(d));
 
-    // 小爱心多一层 <i>：外层管上升，内层管左右摇，互不打架
     moteTpl = d.createElement('span');
     moteTpl.className = 'mote';
-    const inner = d.createElement('i');
-    inner.appendChild(heartSvg(d));
-    moteTpl.appendChild(inner);
+    moteTpl.appendChild(heartSvg(d));
   }
 
   /* 一批一次性插进舞台：先后错开交给 CSS 的 animation-delay。
@@ -1196,6 +1197,7 @@
   const PHOTO_BURST = 6;      // 同频那一下最多一起飘几张
   const PHOTO_BURST_GAP = 9000;  // 连着同频的话，隔这么久才再飘一阵。比一阵飘完的时间长一点，免得越堆越多
   const PHOTO_EDGE  = 1280;   // 上传前把长边缩到这么多像素
+  const PHOTO_THUMB = 360;    // 飘的那张短边缩到这么多像素：框最大约 150px 高，高分屏也够清楚
   let photos = [], photoBag = [], photoTimer = null, photoBurstAt = 0;
 
   const photoKey = p => p.owner + '/' + p.file;
@@ -1222,6 +1224,41 @@
     return pool.find(p => photoKey(p) === k);
   }
 
+  // 飘的那张只有一百来像素大，拿 1280 的原图来飘，每次都得解码一整张、
+  // 光栅化时再往下缩，同频那一下六张一起来，正好跟火花抢同一帧。
+  // 所以每张第一次飘之前在本机缩一份小的，之后一直用它
+  const thumbs = new Map();   // photoKey → Promise<blob: 地址>
+  function photoThumb(p) {
+    const k = photoKey(p);
+    let t = thumbs.get(k);
+    if (t) return t;
+    t = (async () => {
+      const img = new Image();
+      img.src = photoUrl(p);
+      await img.decode();
+      const s = PHOTO_THUMB / Math.min(img.naturalWidth, img.naturalHeight);
+      if (s >= 1) return img.src;                 // 本来就不大，不用缩
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * s));
+      c.height = Math.max(1, Math.round(img.naturalHeight * s));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
+      return blob ? URL.createObjectURL(blob) : img.src;
+    })();
+    thumbs.set(k, t);
+    t.catch(() => thumbs.delete(k));             // 这次没取到，下回再试
+    return t;
+  }
+  // 照片被删掉了，缩略图也放掉
+  function photoThumbsPrune() {
+    const keep = new Set(photos.map(photoKey));
+    thumbs.forEach((t, k) => {
+      if (keep.has(k)) return;
+      thumbs.delete(k);
+      t.then(u => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); }, () => {});
+    });
+  }
+
   // opt.big：同频那一阵，大一些、飘得快一些；opt.x：横向位置 0~1；opt.delay：错开出场
   function photoMote(p, opt) {
     opt = opt || {};
@@ -1237,7 +1274,6 @@
     const img = d.createElement('img');
     img.alt = '';
     img.draggable = false;
-    img.src = photoUrl(p);
     inner.appendChild(img);
     el.appendChild(inner);
 
@@ -1255,7 +1291,9 @@
       if (e.animationName === 'moteRise') el.remove();
     });
     // 先解码好再放上去，免得飘出来一个空框。取不到（刚被删掉）就算了
-    img.decode().then(() => motesBox.appendChild(el), () => {});
+    photoThumb(p)
+      .then(u => { img.src = u; return img.decode(); })
+      .then(() => motesBox.appendChild(el), () => {});
   }
 
   function photoLoop() {
@@ -1288,6 +1326,7 @@
 
   function photoApply(d) {
     photos = Array.isArray(d.list) ? d.list : [];
+    photoThumbsPrune();
     // 刚传上来的那张立刻飘一次：对方那边是「刚收到一张」，自己这边就当上传成功的回执
     if (d.add) photoMote(d.add, { big: true, x: 0.2 + Math.random() * 0.6 });
     renderShots();
@@ -1369,6 +1408,7 @@
     409: '该连接已被顶替，请刷新页面',
     413: '图片过大',
     415: '不支持的图片格式',
+    429: '尝试次数过多，请稍后再试',
     507: '照片数量已达上限',
   };
 
@@ -1399,20 +1439,38 @@
     photoSay(!err ? '已上传 ' + ok + ' 张' : ok ? '已上传 ' + ok + ' 张，其余失败：' + err : err);
   }
 
-  // 重新播放动画要先把类摘掉、强制回流，否则连点第二下不会有反应
-  function popHeart(soft) {
-    if (reduced) return;
-    heart.classList.remove('pop', 'soft');
-    void heart.offsetWidth;
-    heart.classList.add('pop');
-    if (soft) heart.classList.add('soft');
-  }
-
-  heart.addEventListener('animationend', e => {
-    if (e.animationName === 'pop' || e.animationName === 'popSoft') {
-      heart.classList.remove('pop', 'soft');
-    }
+  // 三层光晕各印一颗心，去掉 core 这个类，颜色交给 .g-* 的规则
+  const heartBeat = heart.querySelector('.beat');
+  heart.querySelectorAll('.glow').forEach(g => {
+    const svg = heartBeat.lastElementChild.cloneNode(true);
+    svg.firstElementChild.removeAttribute('class');
+    g.appendChild(svg);
   });
+
+  // 点一下：先被按扁，再弹过头，最后落回原位；连发时幅度收小，不然一直在跳。
+  // 用 Web Animations 直接从头重播。以前是摘类名、读 offsetWidth 强制回流再加回去，
+  // 每点一下整页同步排一次版，连发时一秒五次
+  const POP_EASE = 'cubic-bezier(.28,.9,.36,1)';
+  const POP = [
+    { offset: 0,   transform: 'scale(1) translateY(0)' },
+    { offset: .18, transform: 'scale(.78) translateY(2%)' },
+    { offset: .46, transform: 'scale(1.22) translateY(-2%)' },
+    { offset: .68, transform: 'scale(.94) translateY(0)' },
+    { offset: .85, transform: 'scale(1.05) translateY(0)' },
+    { offset: 1,   transform: 'scale(1) translateY(0)' },
+  ].map(k => Object.assign(k, { easing: POP_EASE }));   // 跟 CSS 一样，缓动按每一段算
+  const POP_SOFT = [
+    { offset: 0,   transform: 'scale(1)',   easing: 'ease-out' },
+    { offset: .35, transform: 'scale(.9)',  easing: 'ease-out' },
+    { offset: 1,   transform: 'scale(1.03)' },
+  ];
+  let popAnim = null;
+
+  function popHeart(soft) {
+    if (reduced || !heartBeat.animate) return;
+    if (popAnim) popAnim.cancel();
+    popAnim = heartBeat.animate(soft ? POP_SOFT : POP, { duration: soft ? 200 : 440 });
+  }
 
   function burst(who, n) {
     const color = C[who] || C.mine;
@@ -1717,6 +1775,19 @@
 
   function connect() { roster.list = me(); startPoll(); }
 
+  // 口令错太多次，服务端会把这个 IP 锁一阵子，Retry-After 是还要等几秒
+  const retryMs = r => Math.max(5, Number(r.headers.get('Retry-After')) || 60) * 1000;
+  const lockText = r => '尝试次数过多，请 ' + Math.ceil(retryMs(r) / 60000) + ' 分钟后再试';
+
+  // 口令在这期间换过：别在后台一直拿旧口令撞（撞多了会把自己这个 IP 锁住），回登录页
+  function kickToGate(msg) {
+    running = false; poking = false; myId = '';
+    clearTimeout(reconnectTimer);
+    markOffline();
+    gate.classList.remove('hide');
+    fail(msg);
+  }
+
   async function startPoll() {
     if (poking || running) return;
     poking = true;
@@ -1725,12 +1796,15 @@
                             '&name=' + encodeURIComponent(myName) +
                             '&dev=' + encodeURIComponent(myDev) +
                             '&ver=' + encodeURIComponent(VERSION) + ROOM, { method: 'POST' });
-      // 名单在这期间改过、这个名字不再放行：别再每 2 秒撞一次，回到登录页
-      if (r.status === 403) {
+      // 名单或口令在这期间改过：别再每 2 秒撞一次，回到登录页
+      if (r.status === 403) return kickToGate('这个名字不能进入房间');
+      if (r.status === 401) return kickToGate('口令错误');
+      if (r.status === 429) {
         poking = false;
         markOffline();
-        gate.classList.remove('hide');
-        return fail('这个名字不能进入房间');
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(startPoll, retryMs(r));
+        return;
       }
       if (!r.ok) throw new Error('join ' + r.status);
       myId = (await r.json()).id;
@@ -1821,6 +1895,12 @@
         const r = await fetch('/poll?key=' + encodeURIComponent(myKey) + '&id=' + myId + ROOM);
         if (r.status === 410) return rejoin();
         if (r.status === 204) continue;            // 上一个请求被顶替，接着挂
+        if (r.status === 401) return kickToGate('口令错误');
+        if (r.status === 429) {
+          markOffline();
+          await new Promise(res => setTimeout(res, retryMs(r)));
+          continue;
+        }
         if (!r.ok) throw new Error(String(r.status));
         alive();
         const batch = await r.json();
@@ -1995,6 +2075,7 @@
     catch (e) { return fail('无法连接到服务器'); }
     if (res.status === 401) return fail('口令错误');
     if (res.status === 403) return fail('这个名字不能进入房间');
+    if (res.status === 429) return fail(lockText(res));
     if (!res.ok) return fail('服务器返回错误 ' + res.status);
 
     let canon = v;
