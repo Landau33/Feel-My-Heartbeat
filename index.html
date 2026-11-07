@@ -76,11 +76,10 @@
       radial-gradient(38% 30% at 30% 22%, rgba(255,95,141,.17), transparent 70%),
       radial-gradient(34% 28% at 72% 76%, rgba(94,200,255,.14), transparent 70%);
     filter: blur(20px);
-    /* 这层又大又糊，先说一声只动 transform，让它自己占一层，别每帧连着模糊重画 */
-    will-change: transform;
-    animation: drift 26s ease-in-out infinite alternate;
+    /* 不再缓缓漂移。它比整个屏幕还大，一动就是整屏每帧重新合成，
+       单独占一层的话模糊还得每帧重算 —— 集显 + 高分屏上光这一层就吃掉七八帧。
+       不动，它就跟底色一起画一次了事 */
   }
-  @keyframes drift { to { transform: translate3d(3%, -3%, 0) scale(1.08); } }
 
   /* 整个背景里缓缓往上冒的小爱心。一个人的时候只有你的粉色，
      TA 也在就一半粉一半蓝；中间爆开同频的那一下，全部跟着变金色 */
@@ -507,7 +506,7 @@
   .compact .stash p { font-size: 11px; }
 
   @media (prefers-reduced-motion: reduce) {
-    .heart-btn, .aura { animation: none; }
+    .heart-btn { animation: none; }
     /* delay 也要一起清掉，否则时长压到 1ms 了还得挨个等着排队出场 */
     .spark, .ring { animation-duration: 1ms; animation-delay: 0ms; }
   }
@@ -752,7 +751,7 @@
 
   // 版本号只写在这一处，登录页和说明面板里的都从这里填。
   // 服务端那边的信息不在这个页面里，全都挪去了 /debug（只读，不进房间）
-  const VERSION = '1.3.9';
+  const VERSION = '1.3.10';
   $('gateVer').textContent = 'v' + VERSION;
   $('helpVer').textContent = 'v' + VERSION;
 
@@ -1110,7 +1109,14 @@
      以前是一颗一个 setTimeout —— 同频那下自己那拨和金色那拨叠在一起，
      就是几十个定时器各自往 DOM 里插一次，每插一次样式重算一遍，卡就卡在这儿。
      现在一批只碰一次 DOM、一个定时器收尾，飞的样子和数量都没变 */
-  function sparks(color, n, spread, step) {
+  // 同时在飞的火花最多这么多颗。两个人你来我往地点、再叠上同频，以前能同时飞三百多颗，
+  // 每颗各占一层，集显直接掉到 30 帧；屏幕上早就满了，多出来的也看不出区别。
+  // 同频那一阵另外留 SPARK_GOLD 个位子，免得金色被平时的火花挤没了
+  const SPARK_MAX = 60, SPARK_GOLD = 30;
+  let sparkAlive = 0;
+
+  function sparks(color, n, spread, step, reserve) {
+    n = Math.min(n, SPARK_MAX + (reserve || 0) - sparkAlive);
     if (n <= 0) return;
     tpls();
     const frag = doc().createDocumentFragment();
@@ -1134,11 +1140,14 @@
       last = Math.max(last, delay + dur);
     }
     stage.appendChild(frag);
+    sparkAlive += n;
 
     // 一批一个定时器收尾，比每颗挂一个 animationend 监听便宜。
     // 飞完的那几颗会多留一会儿，但那会儿已经是 opacity 0，也没有动画在跑了
-    setTimeout(() => { for (let i = 0; i < batch.length; i++) batch[i].remove(); },
-               last + 80);
+    setTimeout(() => {
+      for (let i = 0; i < batch.length; i++) batch[i].remove();
+      sparkAlive -= n;
+    }, last + 80);
   }
 
   function ring(color) {
@@ -1495,7 +1504,7 @@
 
     ring(C.gold);
     setTimeout(() => ring(C.gold), 180);
-    sparks(C.gold, 30, 1.5, 34);
+    sparks(C.gold, 30, 1.5, 34, SPARK_GOLD);
     photoBurst();
 
     if (navigator.vibrate) navigator.vibrate([16, 50, 16, 50, 40]);
