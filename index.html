@@ -7,62 +7,111 @@
 <title>Feel My Heartbeat</title>
 <style id="app-css">
   :root {
-    --ink:      #0d0b18;
-    --ink-soft: #171430;
-    --haze:     #2a2450;
-    --mine:     #ff5f8d;
-    --yours:    #5ec8ff;
-    --gold:     #ffd76e;
-    --text:     #e8e4ff;
-    --dim:      #7d76a8;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+    color-scheme: dark;
+    --ink: #0d0b18;
+    --surface: #19172b;
+    --raised: #24213a;
+    --overlay: #302b48;
+    --scrim: rgb(13 11 24 / .88);
+    --veil: rgb(9 8 18 / .78);
+    --line: #39354f;
+    --boundary: #8781a7;
+    --primary: #f5f3ff;
+    --secondary: #cbc7e3;
+    --tertiary: #aaa5c6;
+    --on-accent: #1a0711;
+    --error: #ff99a6;
+    --mine-rgb: 255 119 157;
+    --yours-rgb: 113 206 255;
+    --gold-rgb: 255 218 128;
+    --mine: rgb(var(--mine-rgb));
+    --mine-soft: rgb(var(--mine-rgb) / .10);
+    --mine-border: rgb(var(--mine-rgb) / .48);
+    --mine-glow: rgb(var(--mine-rgb) / .45);
+    --yours: rgb(var(--yours-rgb));
+    --yours-soft: rgb(var(--yours-rgb) / .10);
+    --yours-border: rgb(var(--yours-rgb) / .48);
+    --yours-glow: rgb(var(--yours-rgb) / .60);
+    --gold: rgb(var(--gold-rgb));
+    --gold-soft: rgb(var(--gold-rgb) / .10);
+    --gold-border: rgb(var(--gold-rgb) / .48);
+    --gold-glow: rgb(var(--gold-rgb) / .75);
+
     --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+    --small: 12px;
+    --body: 14px;
+    --label: 16px;
+    --title: 20px;
+    --display: 32px;
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s5: 20px;
+    --s6: 24px;
+    --s8: 32px;
+    --s12: 48px;
+    --hit: 44px;
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 24px;
+    --round: 999px;
+    --shadow-low: 0 4px 12px rgb(0 0 0 / .20);
+    --shadow-high: 0 16px 48px rgb(0 0 0 / .36);
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --dur-slow: 250ms;
+    --ease-out: cubic-bezier(.2,.8,.2,1);
+    --ease-spring: cubic-bezier(.2,.9,.3,1.16);
+    --fade: opacity var(--dur-base) var(--ease-out);
+    --move: transform var(--dur-base) var(--ease-out);
   }
 
   * { box-sizing: border-box; }
-
   html, body {
     margin: 0; height: 100%;
-    background: var(--ink); color: var(--text);
-    font-family: var(--sans); overflow: hidden;
+    background: var(--ink); color: var(--primary);
+    font: var(--body)/1.6 var(--sans); overflow: hidden;
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none; user-select: none;
   }
+  button, input { color: inherit; font: inherit; }
+  body, button, input { font-variant-numeric: tabular-nums; }
+  button {
+    padding: 0 var(--s3); min-width: var(--hit); min-height: var(--hit);
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    cursor: pointer; border: 0; border-radius: var(--r-md); background: transparent;
+    touch-action: manipulation;
+  }
+  button:disabled { cursor: not-allowed; color: var(--tertiary); }
+  input {
+    min-width: 0; padding: var(--s3) var(--s4); font-size: var(--label);
+    color: var(--primary); background: var(--surface);
+    border: 1px solid var(--boundary); border-radius: var(--r-md);
+    -webkit-user-select: text; user-select: text;
+  }
+  input::placeholder { color: var(--tertiary); opacity: 1; }
+  :focus-visible, input:focus { outline: 2px solid var(--yours); outline-offset: 2px; }
+  .ver, .tally b, .np-time, time, .big { font-family: var(--mono); }
+  .hide, .gone { display: none !important; }
 
   /* ---------- 登录 ---------- */
   .gate {
-    position: fixed; inset: 0; z-index: 90;
-    display: grid; place-content: center; gap: 16px;
-    padding: 32px; text-align: center; background: var(--ink);
+    position: fixed; inset: 0; z-index: 90; display: grid;
+    grid-template-columns: minmax(0, 320px); place-content: center; gap: var(--s4);
+    padding: var(--s6); text-align: center; background: var(--ink);
   }
-  .gate h1 {
-    margin: 0; font-size: 14px; font-weight: 500; letter-spacing: .34em;
-    color: var(--dim); font-family: var(--mono); text-transform: uppercase;
+  .gate h1 { margin: 0; font-size: var(--title); font-weight: 600; letter-spacing: .02em; }
+  .gate p { margin: 0 0 var(--s2); color: var(--secondary); }
+  .gate button, .stash button {
+    min-height: var(--s12); background: var(--mine); color: var(--on-accent);
+    font-size: var(--label); font-weight: 600;
   }
-  .gate p { margin: 0 0 6px; font-size: 13px; color: var(--dim); line-height: 1.8; }
-  .gate input {
-    width: 250px; padding: 13px 16px; background: var(--ink-soft);
-    color: var(--text); border: 1px solid var(--haze); border-radius: 12px;
-    font-size: 16px; font-family: var(--sans); text-align: center;
-  }
-  .gate input:focus { outline: 2px solid var(--mine); outline-offset: 2px; }
-  .gate button {
-    padding: 13px 28px; border: 0; border-radius: 12px;
-    background: var(--mine); color: #1a0510;
-    font-size: 15px; font-weight: 600; font-family: var(--sans); cursor: pointer;
-  }
-  .gate button:disabled { opacity: .5; cursor: default; }
-  .gate button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
-  .gate.hide { display: none; }
-  .err {
-    min-height: 16px; font-size: 12px; color: var(--mine);
-    font-family: var(--mono); opacity: 0; transition: opacity .2s;
-  }
+  .err { min-height: var(--s5); color: var(--error); opacity: 0; transition: var(--fade); }
   .err.show { opacity: 1; }
-  .ver {
-    font-family: var(--mono); font-size: 11px; letter-spacing: .18em;
-    color: var(--dim); opacity: .7;
-  }
+  .ver { font-size: var(--small); color: var(--tertiary); }
 
   /* ---------- 舞台：整块会被搬进悬浮窗 ---------- */
   #stage {
@@ -73,8 +122,8 @@
   .aura {
     position: absolute; inset: -25%; pointer-events: none;
     background:
-      radial-gradient(38% 30% at 30% 22%, rgba(255,95,141,.17), transparent 70%),
-      radial-gradient(34% 28% at 72% 76%, rgba(94,200,255,.14), transparent 70%);
+      radial-gradient(38% 30% at 30% 22%, rgb(var(--mine-rgb) / .16), transparent 70%),
+      radial-gradient(34% 28% at 72% 76%, rgb(var(--yours-rgb) / .14), transparent 70%);
     filter: blur(20px);
     /* 不再缓缓漂移。它比整个屏幕还大，一动就是整屏每帧重新合成，
        单独占一层的话模糊还得每帧重算 —— 集显 + 高分屏上光这一层就吃掉七八帧。
@@ -84,13 +133,16 @@
   /* 整个背景里缓缓往上冒的小爱心。一个人的时候只有你的粉色，
      TA 也在就一半粉一半蓝；中间爆开同频的那一下，全部跟着变金色 */
   .motes { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-  /* 上升走 translate、左右摇走 transform，两条动画挂在同一个元素上互不打架，
-     不用再套一层 <i>：在飘的元素和合成层都少一半 */
+  /* 一趟上升里顺手左右摇几次，只用一个 transform，不再为摇摆多套一层。 */
   .mote {
-    position: absolute; bottom: -8%;
+    /* 高分屏上两颗心要是各在屏幕一头，即使它们很小，中间一大片也要逐帧合成。
+       把小心收在舞台中央，照片仍然走满全屏。用视口算，搬进小窗也能马上跟上。 */
+    --rise: min(82vh, 560px);
+    position: absolute; bottom: calc(50% - var(--rise) / 2);
+    left: calc(50% + min(88vw, 448px) * var(--lane) - var(--size) / 2);
+    --ty: calc(-1 * var(--rise) + var(--size));
     width: var(--size); height: var(--size);
-    animation: moteRise var(--dur) linear forwards,
-               moteSway var(--sway) ease-in-out infinite alternate;
+    animation: moteRise var(--dur) linear var(--delay, 0ms) both;
     color: var(--mine);
   }
   .mote.yours { color: var(--yours); }
@@ -100,14 +152,13 @@
   #stage.synced .mote { color: var(--gold); }
   .mote svg { width: 100%; height: 100%; display: block; }
   @keyframes moteRise {
-    0%   { translate: 0 0;         opacity: 0; }
+    0%   { transform: translate(0, 0); opacity: 0; }
     14%  { opacity: var(--peak); }
+    25%  { transform: translate(var(--sx), calc(var(--ty) * .25)) rotate(var(--rot)); }
+    50%  { transform: translate(calc(-1 * var(--sx)), calc(var(--ty) * .5)) rotate(calc(-1 * var(--rot))); }
     74%  { opacity: var(--peak); }
-    100% { translate: 0 var(--ty); opacity: 0; }
-  }
-  @keyframes moteSway {
-    from { transform: translateX(calc(var(--sx) * -1)) rotate(calc(var(--rot) * -1)); }
-    to   { transform: translateX(var(--sx))            rotate(var(--rot)); }
+    75%  { transform: translate(var(--sx), calc(var(--ty) * .75)) rotate(var(--rot)); }
+    100% { transform: translate(0, var(--ty)); opacity: 0; }
   }
 
   /* 照片跟小爱心一样从底下往上飘，动画也是同一套。
@@ -116,31 +167,31 @@
     position: absolute; bottom: calc(var(--size) * -1.3);
     width: var(--size); height: calc(var(--size) * 1.2);
     color: var(--mine);
-    animation: moteRise var(--dur) linear var(--delay, 0ms) both,
-               moteSway var(--sway) ease-in-out infinite alternate;
+    animation: moteRise var(--dur) linear var(--delay, 0ms) both;
   }
   .pmote.yours { color: var(--yours); }
   #stage.synced .pmote { color: var(--gold); }
   .pmote i {                                  /* 只管框和圆角，不再单独跑动画 */
     display: block; width: 100%; height: 100%;
-    border: 2px solid currentColor; border-radius: 12px; overflow: hidden;
-    background: var(--ink-soft); box-shadow: 0 4px 18px rgba(0,0,0,.45);
+    border: 2px solid currentColor; border-radius: var(--r-md); overflow: hidden;
+    background: var(--surface); box-shadow: var(--shadow-low);
   }
   .pmote img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .compact .pmote { display: none; }   /* 悬浮窗只有 200px 宽，照片一飘就把心挡住了 */
 
   /* ---------- 大爱心 ---------- */
+  #stage { --heart-size: min(42vmin, 176px); }
   .heart-btn {
     position: relative; z-index: 2;
-    width: min(42vmin, 175px); aspect-ratio: 1;
+    width: var(--heart-size); aspect-ratio: 1;
     border: 0; background: none; padding: 0; cursor: pointer;
     display: grid; place-items: center; touch-action: none;
     animation: breathe 3.6s ease-in-out infinite;
   }
   @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.045); } }
-  .heart-btn.held { animation: pulse .38s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { transform: scale(.95); } 50% { transform: scale(1.06); } }
-  .heart-btn:focus-visible { outline: 2px dashed var(--dim); outline-offset: 12px; border-radius: 50%; }
+  .heart-btn.held { animation: build 1.2s var(--ease-out) forwards; }
+  @keyframes build { from { transform: scale(1); } to { transform: scale(1.14); } }
+  .heart-btn:focus-visible { outline: 2px dashed var(--tertiary); outline-offset: var(--s3); border-radius: 50%; }
   .heart-btn svg { width: 100%; height: 100%; display: block; }
 
   /* 点一下的弹跳挂在 .beat 上（关键帧在脚本里的 popHeart），不跟按钮的呼吸/连发动画打架。
@@ -152,7 +203,6 @@
   }
   .heart-btn .core {
     fill: var(--mine);
-    transition: fill .45s ease;
   }
   #stage.remote .heart-btn .core { fill: var(--yours); }
   #stage.synced .heart-btn .core { fill: var(--gold); }
@@ -164,15 +214,15 @@
      且默认裁剪，光晕超出去会被切成一个同色的正方形 */
   .heart-btn .glow {
     position: absolute; inset: 0;
-    opacity: 0; transition: opacity .45s ease;
+    opacity: 0; transition: opacity var(--dur-slow) var(--ease-out);
     will-change: opacity;
   }
   .heart-btn .g-mine  svg { filter: blur(22px); }
   .heart-btn .g-yours svg { filter: blur(34px); }
   .heart-btn .g-gold  svg { filter: blur(46px); }
-  .heart-btn .g-mine  path { fill: rgba(255,95,141,.45); }
-  .heart-btn .g-yours path { fill: rgba(94,200,255,.6); }
-  .heart-btn .g-gold  path { fill: rgba(255,215,110,.75); }
+  .heart-btn .g-mine  path { fill: var(--mine-glow); }
+  .heart-btn .g-yours path { fill: var(--yours-glow); }
+  .heart-btn .g-gold  path { fill: var(--gold-glow); }
   .heart-btn .g-mine { opacity: 1; }
   #stage.remote .heart-btn .g-mine  { opacity: 0; }
   #stage.remote .heart-btn .g-yours { opacity: 1; }
@@ -182,12 +232,25 @@
   /* ---------- 粒子 ---------- */
   .ring {
     position: absolute; left: 50%; top: 50%; z-index: 1;
-    width: 40%; aspect-ratio: 1; margin: -20% 0 0 -20%;
-    border: 1.5px solid currentColor; border-radius: 50%;
-    pointer-events: none; opacity: .8;
-    animation: ring 900ms cubic-bezier(.2,.7,.3,1) forwards;
+    width: var(--heart-size); aspect-ratio: 1;
+    border: 1px solid currentColor; border-radius: 50%;
+    pointer-events: none; opacity: .55; --reach: 1.9;
+    animation: ring .85s var(--ease-out) forwards;
   }
-  @keyframes ring { to { transform: scale(3.4); opacity: 0; } }
+  .ring.gold {
+    --reach: 2.25; opacity: .95; animation-duration: 1.2s;
+    background: radial-gradient(closest-side, transparent 68%, var(--gold-soft));
+  }
+  @keyframes ring {
+    from { transform: translate(-50%, -50%) scale(.8); }
+    to { transform: translate(-50%, -50%) scale(var(--reach)); opacity: 0; }
+  }
+  .echo { position: relative; }
+  .echo::before {
+    content: ''; position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid var(--yours); animation: echo var(--dur-slow) var(--ease-out) both;
+  }
+  @keyframes echo { to { transform: scale(3); opacity: 0; } }
 
   .spark {
     position: absolute; left: 50%; top: 50%; z-index: 3;
@@ -207,9 +270,9 @@
   /* 纸条：像弹幕一样从右往左飘过屏幕上中部 */
   .note {
     position: absolute; left: 100%; top: 0; z-index: 7;
-    padding: 6px 14px; border-radius: 999px;
-    background: rgba(23,20,48,.9); border: 1px solid currentColor;
-    font-size: 14px; line-height: 1.4;
+    padding: var(--s2) var(--s4); border-radius: var(--round);
+    background: var(--surface); border: 1px solid currentColor;
+    font-size: var(--body); line-height: 1.4;
     white-space: nowrap; pointer-events: none;
     will-change: transform;
   }
@@ -220,311 +283,388 @@
     to   { transform: translateX(var(--fly-x)); }
   }
 
-  /* ---------- 顶栏 ---------- */
-  .top {
-    position: absolute; top: 0; left: 0; right: 0; z-index: 8;
-    display: flex; align-items: center; gap: 8px; padding: 11px 13px;
-    font-family: var(--mono); font-size: 11px; color: var(--dim);
+  .glyph {
+    width: var(--s5); height: var(--s5); flex: none; pointer-events: none;
+    stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
   }
-  .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--haze); transition: background .3s, box-shadow .3s; }
-  .dot.on  { background: var(--yours); box-shadow: 0 0 9px var(--yours); }
-  .dot.off { background: var(--mine); animation: blink 1.4s ease-in-out infinite; }
-  @keyframes blink { 50% { opacity: .25; } }
+  .icon-only { width: var(--hit); height: var(--hit); padding: 0; }
+  .glyph .slash { opacity: 0; transform: scale(.4); transform-origin: center; }
+  .glyph path { transition: var(--fade), var(--move); }
+  .icon.playing { color: var(--mine); }
+  .icon[aria-pressed="false"] { color: var(--tertiary); }
+  .icon[aria-pressed="false"] .slash { opacity: 1; transform: none; }
+  .shot .glyph { width: var(--s4); height: var(--s4); }
+  .tooltip {
+    position: absolute; z-index: 60; pointer-events: none; opacity: 0; transition: var(--fade);
+    border-radius: var(--r-sm); padding: var(--s1) var(--s2); color: var(--primary);
+    background: var(--overlay); box-shadow: var(--shadow-low); font-size: var(--small);
+    max-width: min(260px, 90%); overflow-wrap: anywhere;
+  }
+  .tooltip.visible { opacity: 1; }
+
+  /* ---------- 顶栏 ---------- */
+  .top, .bottom { position: absolute; left: 0; right: 0; z-index: 8; }
+  .top {
+    top: 0; display: flex; align-items: center; gap: var(--s1);
+    padding: var(--s4) var(--s6); color: var(--secondary);
+
+  }
+  .who {
+    display: flex; align-items: center; gap: var(--s3); min-width: 0;
+    min-height: var(--hit); padding: 0 var(--s3); border-radius: var(--round);
+  }
+  .who span:not(.dot), .np-name, .t-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: var(--s2); height: var(--s2); border-radius: 50%; flex: none; background: var(--boundary); }
+  .dot.on { background: var(--yours); box-shadow: 0 0 var(--s3) var(--yours-glow); }
+  .dot.off { background: var(--error); }
   .spacer { flex: 1; }
   #rosterMini { display: none; }
-  .compact #rosterMini { display: inline; }
-  .compact #rosterFull { display: none; }
-
-  .icon {
-    border: 1px solid var(--haze); background: rgba(23,20,48,.6);
-    color: var(--dim); border-radius: 999px; padding: 5px 10px;
-    font-family: var(--mono); font-size: 11px; cursor: pointer; flex: none;
-  }
-  .icon:hover { color: var(--text); border-color: var(--mine); }
-  .icon:focus-visible { outline: 2px solid var(--mine); outline-offset: 2px; }
-  .icon.gone { display: none; }
-
-  /* ---------- /test：同一个页面，进的是内存里的 test 房间 ---------- */
-  /* 一眼看出这不是真房间，免得在这儿点了半天以为对方收到了 */
+  .icon { flex: none; }
   .testonly { display: none; }
   #stage.test .testonly { display: inline-flex; }
+  .test-tag, #botBtn { font-size: var(--small); flex: none; }
   .test-tag {
-    align-items: center; flex: none;
-    border: 1px solid rgba(255,215,110,.5); border-radius: 999px;
-    padding: 4px 9px; background: rgba(255,215,110,.1);
-    color: var(--gold); font-family: var(--mono); font-size: 10.5px;
-    letter-spacing: .04em; white-space: nowrap;
+    padding: var(--s1) var(--s2); border-radius: var(--r-sm); background: var(--surface);
+    border: 1px solid var(--gold-border); color: var(--gold);
   }
-  #stage.test { box-shadow: inset 0 0 0 2px rgba(255,215,110,.22); }
-  .icon.on { color: var(--gold); border-color: rgba(255,215,110,.6); }
-  .compact .test-tag { padding: 2px 6px; font-size: 9px; }
-
-  /* 正在放的那首。进度不另画一条，直接从左往右把底色铺过去。点它就是「选歌」 */
+  #stage.test { box-shadow: inset 0 0 0 1px var(--gold-border); }
+  .icon.on { color: var(--gold); background: var(--gold-soft); }
   .nowplay {
-    position: relative; overflow: hidden; min-width: 0; max-width: 38%;
-    display: flex; align-items: center; gap: 7px;
-    border: 1px solid var(--haze); background: rgba(23,20,48,.6);
-    border-radius: 999px; padding: 5px 10px;
-    font-family: var(--mono); font-size: 11px; color: var(--dim);
-    cursor: pointer; text-align: left;
+    position: relative; overflow: hidden; min-width: 0; max-width: 30%;
+    background: var(--surface); border-radius: var(--round); padding: 0 var(--s4);
+    margin-inline: var(--s2); border: 1px solid var(--line);
   }
-  .nowplay:hover { border-color: var(--mine); }
-  .nowplay:focus-visible { outline: 2px solid var(--mine); outline-offset: 2px; }
   .nowplay::before {
-    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%);
-    background: linear-gradient(90deg, rgba(255,95,141,.22), rgba(94,200,255,.22));
-    transition: width .9s linear;
+    content: ''; position: absolute; inset: 0; transform-origin: left;
+    background: linear-gradient(90deg, var(--mine-soft), var(--yours-soft));
+    /* timeupdate 每秒就有三四次。再补过渡，顶栏会一直跟着中间的心一起合成。 */
+    transform: scaleX(var(--p, 0));
   }
   .nowplay > * { position: relative; }
-  .np-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .np-time { color: var(--dim); flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .nowplay.hide, .compact .nowplay { display: none; }   /* 悬浮窗只有 200px 宽，塞不下 */
-
-  /* 窄屏顶栏挤不下四样东西。名单换成短的那版（「TA 03:21」），总时长也收起来，
-     省下的宽度给曲名 —— 长名单在手机上本来也是一截省略号，看不出什么 */
-  @media (max-width: 560px) {
+  .np-name { color: var(--primary); }
+  .np-time { flex: none; white-space: nowrap; font-size: var(--small); }
+  @media (max-width: 960px) {
     #rosterFull { display: none; }
     #rosterMini { display: inline; }
-    .nowplay { max-width: 46%; }
+    .top { padding: var(--s2); flex-wrap: wrap; }
     .np-dur { display: none; }
+    .nowplay { order: 1; flex: 0 0 100%; max-width: 100%; margin: 0; }
+    .test .nowplay { flex: 1 0 40%; order: 2; }
+    .who { flex: 1; }
+    .spacer { display: none; }
+    .test .spacer { display: block; flex: 0 0 100%; height: 0; order: 1; }
+    .test-tag { order: 2; margin-left: auto; }
+    #botBtn { order: 3; }
   }
 
   /* ---------- 底栏 ---------- */
   .bottom {
-    position: absolute; left: 0; right: 0; bottom: 0; z-index: 8;
-    display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px;
+    bottom: 0; margin: auto; max-width: 752px; padding: var(--s4) var(--s4) var(--s6);
+    display: flex; flex-direction: column; gap: var(--s2);
   }
-  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip {
-    flex: none; padding: 6px 12px; border-radius: 999px;
-    border: 1px solid var(--haze); background: rgba(23,20,48,.6);
-    color: var(--dim); font-size: 12px; font-family: var(--sans); cursor: pointer;
+  .chips { display: flex; justify-content: safe center; gap: var(--s1); overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar, .compact .chips::-webkit-scrollbar { display: none; }
+  .chip { isolation: isolate; position: relative; flex: none; border-radius: var(--round); color: var(--secondary); }
+  .chip::before {
+    content: ''; position: absolute; inset: var(--s1) 0; z-index: -1;
+    background: var(--surface); border: 1px solid var(--line); border-radius: inherit;
   }
-  .chip:hover { color: var(--text); border-color: var(--mine); }
-  .chip:focus-visible { outline: 2px solid var(--mine); outline-offset: 2px; }
 
-  .compose { display: flex; gap: 6px; }
-  .compose input {
-    flex: 1; min-width: 0; padding: 8px 13px; border-radius: 999px;
-    background: var(--ink-soft); border: 1px solid var(--haze);
-    color: var(--text); font-size: 13px; font-family: var(--sans);
-    -webkit-user-select: text; user-select: text;
+  .compose {
+    display: flex; align-items: center; gap: var(--s1); padding: var(--s1);
+    background: var(--surface); border-radius: var(--round); border: 1px solid var(--boundary);
+    box-shadow: var(--shadow-low);
   }
-  .compose input:focus { outline: 2px solid var(--mine); outline-offset: 1px; }
-  .compose button {
-    flex: none; padding: 8px 14px; border-radius: 999px; border: 0;
-    background: var(--haze); color: var(--text);
-    font-size: 12px; font-family: var(--sans); cursor: pointer;
-  }
-  .compose button:hover { background: var(--mine); color: #1a0510; }
-
+  .compose input { flex: 1; padding: 0 var(--s1); border: 0; min-height: var(--hit); background: none; }
+  .compose:focus-within { outline: 2px solid var(--yours); outline-offset: 2px; }
+  .compose input:focus { outline: 0; }
+  .compose button { border-radius: var(--round); color: var(--secondary); }
+  #sendNote { background: var(--mine); color: var(--on-accent); }
   .tally {
-    display: flex; justify-content: space-between; gap: 10px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--dim);
-    letter-spacing: .04em;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1);
+    font-size: var(--small); color: var(--tertiary); padding: var(--s1) var(--s3);
   }
-  .tally b { color: var(--text); font-weight: 500; }
+  .tally b { color: var(--primary); font-weight: 500; }
   .tally .g { color: var(--gold); }
 
-  /* ---------- 攒下的心跳 ---------- */
+  /* ---------- 攒下的心跳与三个面板 ---------- */
+  .stash, .help {
+    position: absolute; inset: 0; z-index: 20; display: grid;
+    place-items: center; padding: var(--s6); background: var(--veil);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
   .stash {
-    position: absolute; inset: 0; z-index: 20;
-    display: grid; place-content: center; gap: 14px; padding: 28px;
-    text-align: center; background: rgba(13,11,24,.94);
-    backdrop-filter: blur(8px);
+    grid-template-rows: auto auto auto; align-content: center; gap: var(--s4);
+    text-align: center; background: var(--ink);
   }
-  .stash.hide { display: none; }
-  .stash .big { font-size: 34px; color: var(--yours); font-family: var(--mono); }
-  .stash p { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.8; }
-  .stash button {
-    justify-self: center; padding: 11px 24px; border: 0; border-radius: 12px;
-    background: var(--yours); color: #04192b;
-    font-size: 14px; font-weight: 600; font-family: var(--sans); cursor: pointer;
-  }
-
-  /* ---------- 说明 ---------- */
-  .help {
-    position: absolute; inset: 0; z-index: 30;
-    display: grid; place-items: center; padding: 22px;
-    background: rgba(9, 8, 18, .82); backdrop-filter: blur(10px);
-    animation: fadeIn .18s ease;
-  }
-  .help.hide { display: none; }
-  @keyframes fadeIn { from { opacity: 0; } }
-
+  .stash .big { font-size: var(--display); color: var(--yours); }
+  .stash p { margin: 0; color: var(--secondary); }
+  .stash button { background: var(--yours); padding-inline: var(--s6); }
+  .help { z-index: 30; }
   .sheet {
-    width: min(430px, 100%); max-height: 100%;
-    display: flex; flex-direction: column;
-    background: var(--ink-soft); border: 1px solid var(--haze);
-    border-radius: 18px; overflow: hidden;
+    width: min(460px, 100%); max-height: min(720px, 100%); min-width: 0;
+    display: flex; flex-direction: column; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-xl); overflow: hidden;
+    box-shadow: var(--shadow-high);
   }
+  .sheet-top, .sheet-foot { display: flex; align-items: center; gap: var(--s3); flex: none; }
   .sheet-top {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 14px 16px 12px; border-bottom: 1px solid var(--haze);
+    justify-content: space-between; padding: var(--s3) var(--s3) var(--s3) var(--s6);
+    border-bottom: 1px solid var(--line);
   }
-  .eyebrow {
-    font-family: var(--mono); font-size: 11px; letter-spacing: .3em;
-    color: var(--dim); text-transform: uppercase;
-  }
-
-  .rows { overflow-y: auto; padding: 4px 16px 10px; }
-  .row {
-    display: flex; gap: 12px; padding: 13px 0;
-    border-bottom: 1px solid rgba(42,36,80,.5);
-  }
-  .row:last-child { border-bottom: 0; }
-  .row b {
-    display: block; font-size: 13.5px; font-weight: 600;
-    color: var(--text); margin-bottom: 4px;
-  }
-  .row span {
-    display: block; font-size: 12.5px; line-height: 1.75; color: var(--dim);
-  }
-
-  /* 左侧色标，跟界面里的颜色一一对上 */
-  .sw {
-    flex: none; width: 9px; height: 9px; margin-top: 6px;
-    border-radius: 50%; transform: rotate(45deg);
-  }
-  .sw.mine  { background: var(--mine);  box-shadow: 0 0 8px rgba(255,95,141,.6); }
-  .sw.yours { background: var(--yours); box-shadow: 0 0 8px rgba(94,200,255,.6); }
-  .sw.gold  { background: var(--gold);  box-shadow: 0 0 8px rgba(255,215,110,.7); }
-  .sw.dim   { background: var(--haze); }
-
+  .eyebrow { font-size: var(--label); font-weight: 600; }
   .sheet-foot {
-    padding: 11px 16px; border-top: 1px solid var(--haze);
-    font-family: var(--mono); font-size: 10.5px; color: var(--dim);
-    text-align: center;
+    padding: var(--s4) var(--s6); border-top: 1px solid var(--line);
+    font-size: var(--small); color: var(--tertiary);
   }
+  .rows, .tracks, .shots { overflow-y: auto; overscroll-behavior: contain; }
+  .rows { padding: 0 var(--s6); }
+  .row { display: flex; gap: var(--s3); padding: var(--s4) 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row b { display: block; font-weight: 600; margin-bottom: var(--s1); }
+  .row span { color: var(--secondary); }
+  .sw {
+    flex: none; width: var(--s2); height: var(--s2); margin-top: var(--s2);
+    border-radius: 50%; background: var(--boundary);
+  }
+  .sw.mine { background: var(--mine); }
+  .sw.yours { background: var(--yours); }
+  .sw.gold { background: var(--gold); }
 
-  /* ---------- 选一首 ---------- */
-  .tracks { overflow-y: auto; padding: 6px 10px 10px; }
-  .track {
-    display: flex; align-items: center; gap: 10px; width: 100%;
-    padding: 11px 12px; border: 0; border-radius: 12px;
-    background: transparent; color: var(--text);
-    font-family: var(--sans); font-size: 13px; text-align: left; cursor: pointer;
-  }
-  .track:hover:not(:disabled) { background: rgba(42,36,80,.5); }
-  .track:focus-visible { outline: 2px solid var(--mine); outline-offset: -2px; }
-  .track:disabled { opacity: .4; cursor: default; }
-  .track.on { background: rgba(255,95,141,.12); }
+  .tracks { padding: var(--s3); }
+  .track { width: 100%; justify-content: space-between; text-align: left; }
+  .track:focus-visible, .chip:focus-visible { outline-offset: -2px; }
+  .track.on { background: var(--mine-soft); }
   .track.on .t-name { color: var(--mine); }
-  .t-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .t-tag {
-    flex: none; font-family: var(--mono); font-size: 10px; color: var(--gold);
-    letter-spacing: .04em;
-  }
-  .track-empty { margin: 0; padding: 22px 8px; text-align: center; font-size: 12.5px; line-height: 1.8; color: var(--dim); }
-
-  .pick-foot { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; }
-  .pick-foot .chip { font-family: var(--mono); font-size: 10.5px; }
-  .pick-foot .chip:disabled { opacity: .4; cursor: default; }
-
-  /* ---------- 照片 ---------- */
+  .t-name { min-width: 0; }
+  .t-tag { flex: none; max-width: 50%; color: var(--secondary); font-size: var(--small); overflow-wrap: anywhere; }
+  .track-empty { margin: 0; padding: var(--s6) var(--s3); text-align: center; color: var(--secondary); }
+  .pick-foot { padding: var(--s3) var(--s4); }
+  .pick-foot .chip { font-size: var(--body); background: var(--raised); }
   .shots {
-    overflow-y: auto; padding: 12px 14px;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px;
+    padding: var(--s4); display: grid; gap: var(--s2);
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   }
   .shots .track-empty { grid-column: 1 / -1; }
-  .shot {
-    position: relative; aspect-ratio: 1; overflow: hidden;
-    border-radius: 10px; border: 1px solid var(--haze); background: var(--ink);
-  }
-  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot { position: relative; aspect-ratio: 1; border-radius: var(--r-md); background: var(--ink); }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
   .shot button {
-    position: absolute; top: 4px; right: 4px;
-    width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
-    background: rgba(13,11,24,.8); color: var(--text);
-    font-size: 14px; line-height: 22px; cursor: pointer;
+    position: absolute; top: 0; right: 0; padding: 0; font-size: var(--label);
+    background: radial-gradient(circle, var(--ink) 45%, transparent 48%);
   }
-  .shot button:hover { background: var(--mine); color: #1a0510; }
-  .shot button:focus-visible { outline: 2px solid var(--mine); outline-offset: 1px; }
-
-  /* ---------- 悬浮窗：默认只剩一颗心 ---------- */
-  /* 窗口本身没法透明，那就让它看起来是心在发光，而不是心贴在黑方块上 */
-  .compact { background: #0b0916; }
+  /* ---------- 悬浮窗 ---------- */
   .compact .aura {
-    display: block; inset: 0; filter: blur(16px);
-    animation: none; transition: background .5s ease;
-    background:
-      radial-gradient(circle at 50% 46%, rgba(255,95,141,.26), transparent 58%),
-      radial-gradient(circle at 50% 46%, rgba(120,70,180,.20), transparent 78%);
+    inset: 0; filter: blur(var(--s4));
+    background: radial-gradient(circle, var(--mine-soft), transparent 70%);
   }
-  .compact #stage.remote .aura {
-    background:
-      radial-gradient(circle at 50% 46%, rgba(94,200,255,.30), transparent 58%),
-      radial-gradient(circle at 50% 46%, rgba(60,140,180,.20), transparent 78%);
+  .compact #stage { --heart-size: min(46vmin, 88px); }
+  .compact .top, .compact .bottom {
+    padding: 0 var(--s1); opacity: 0; pointer-events: none; gap: 0;
+    transition: var(--fade), var(--move);
   }
-  .compact #stage.synced .aura {
-    background:
-      radial-gradient(circle at 50% 46%, rgba(255,215,110,.40), transparent 62%),
-      radial-gradient(circle at 50% 46%, rgba(255,140,90,.24), transparent 82%);
+  .compact .top { transform: translateY(calc(-1 * var(--s1))); }
+  .compact .bottom { transform: translateY(var(--s1)); }
+  .compact:is(:focus-within,.peek) :is(.top,.bottom) { opacity: 1; pointer-events: auto; transform: none; }
+  @media (hover:hover) {
+    .compact:hover :is(.top,.bottom) { opacity: 1; pointer-events: auto; transform: none; }
+    button:not(.heart-btn):not(:disabled):hover { background-color: var(--overlay); color: var(--primary); }
+    .chip:not(:disabled):hover::before { background: var(--overlay); }
+    #sendNote:not(:disabled):hover, .gate button:not(:disabled):hover, .stash button:not(:disabled):hover {
+      background: var(--primary); color: var(--ink);
+    }
   }
-  .compact #stage { background: transparent; }
-  .compact .heart-btn { width: min(58vmin, 88px); }
+  .compact .who { padding: 0 var(--s1); gap: var(--s1); font-size: var(--small); }
+  .compact .test .spacer { display: none; }
+  .compact .test-tag { margin: 0 auto 0 0; order: 0; padding: var(--s1); }
+  .compact #stage.test .who { flex: 0 0 var(--s5); }
+  .compact #stage.test #rosterMini { display: none; }
+  .compact .top { flex-wrap: nowrap; background: linear-gradient(var(--scrim), var(--veil) 78%, transparent); }
+  .compact #stage #botBtn, .compact .compose, .compact .tally, .compact .help,
+  .compact .icon.pop, .compact .chip.extra, .compact .nowplay { display: none; }
+  .compact .chips { justify-content: space-between; gap: 0; }
+  .compact .chip { padding: 0; font-size: var(--small); }
+  .compact .note { font-size: var(--small); padding: var(--s1) var(--s2); }
+  .compact .stash { padding: var(--s2); gap: var(--s1); }
+  .compact .stash p { font-size: var(--small); }
+  /* 按钮的可见图形可以小，留给手指的位置始终不缩。 */
+  button:not(.heart-btn) { transition: var(--move), var(--fade); }
+  button:not(:disabled):not(.heart-btn):active { transform: scale(.95); opacity: .82; }
+  button[aria-busy="true"] { cursor: progress; }
+  button[aria-busy="true"]::after {
+    content: ''; width: var(--s3); height: var(--s3); border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: spin .8s linear infinite;
+  }
+  .icon-only[aria-busy="true"] .glyph { display: none; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .gate { overflow: auto; align-content: safe center; }
+  .gate::before {
+    content: ''; position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(ellipse at 50% 20%, var(--mine-soft), transparent 50%);
+  }
+  .brand { width: var(--s12); justify-self: center; fill: var(--mine); filter: drop-shadow(0 0 var(--s4) var(--mine-glow)); }
+  .gate label { display: grid; gap: var(--s1); text-align: left; color: var(--secondary); }
+  .gate input[aria-invalid] { border-color: var(--error); outline-color: var(--error); }
+  .gate.leaving { animation: fadeOut var(--dur-fast) both; }
+  #stage:not([inert]) :is(.top,.bottom) { animation: fadeIn var(--dur-base) var(--ease-out); }
+  .compact #stage:not([inert]) :is(.top,.bottom) { animation: none; }
 
-  /* 所有界面元素平时藏起来，指针移上去或键盘聚焦时才浮出 */
-  .compact .top,
-  .compact .bottom {
-    opacity: 0; pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease;
+  .who, .tally { text-shadow: 0 1px var(--s1) var(--ink); }
+  .connection, .toast {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: calc(100% - var(--s4)); text-align: center;
+    padding: var(--s2) var(--s4); background: var(--raised); border-radius: var(--r-md);
+    box-shadow: var(--shadow-low); pointer-events: none;
   }
-  .compact .top    { transform: translateY(-6px); }
-  .compact .bottom { transform: translateY(6px); }
+  .connection { top: var(--s4); z-index: 16; color: var(--secondary); }
+  .connection:empty, .toast:empty { display: none; }
+  .connection.issue { color: var(--error); }
+  .connection.issue ~ .top .who { visibility: hidden; }
+  .heart-btn:disabled { opacity: .55; animation: none; }
+  .icon-only:disabled, .chip:disabled { color: var(--tertiary); }
+  .chip[aria-busy="true"]::after { position: absolute; background: var(--surface); color: var(--primary); }
+  .chip[aria-busy="true"] { color: transparent; }
+  .toast { bottom: 22%; z-index: 18; font-size: var(--body); }
+  .toast svg { vertical-align: middle; color: var(--yours); margin-right: var(--s2); }
+  .toast.success .glyph { animation: confirm var(--dur-slow) var(--ease-spring); }
+  @keyframes confirm { from { transform: scale(.6); opacity: 0; } }
+  .compact .toast { bottom: var(--hit); font-size: var(--small); padding: var(--s1) var(--s2); }
+  .compact .connection { top: 0; font-size: var(--small); padding: var(--s1); }
+  #stage.notice .top { top: var(--s12); }
+  .compact #stage.notice .top { top: 0; visibility: hidden; }
+  .help, .stash { animation: fadeIn var(--dur-base) var(--ease-out); }
+  .sheet { --from: translateY(var(--s3)); animation: enter var(--dur-base) var(--ease-out); }
+  .closing { pointer-events: none; animation: fadeOut var(--dur-fast) both; }
+  .closing .sheet { animation: leave var(--dur-fast) both; }
+  @keyframes enter { from { transform: var(--from); } }
+  @keyframes leave { to { transform: var(--from); } }
+  @keyframes fadeIn { from { opacity: 0; } }
+  @keyframes fadeOut { to { opacity: 0; } }
+  @media (max-width: 600px) {
+    .help { padding: var(--s6) 0 0; align-items: end; }
+    .sheet {
+      --from: translateY(100%); width: 100%; max-height: 100%;
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+    }
+    .sheet::before {
+      content: ''; width: var(--s8); height: var(--s1); border-radius: var(--round);
+      align-self: center; flex: none; background: var(--boundary); margin-top: var(--s2);
+    }
+    .sheet-top { padding-block: var(--s2); }
+    .sheet-foot { flex-wrap: wrap; gap: var(--s1); }
+    .pick-foot { flex-wrap: nowrap; gap: var(--s3); }
+    .toast { bottom: 24%; }
+  }
 
-  .compact:hover .top,
-  .compact:hover .bottom,
-  .compact:focus-within .top,
-  .compact:focus-within .bottom,
-  .compact.peek .top,
-  .compact.peek .bottom {
-    opacity: 1; pointer-events: auto; transform: none;
+  /* 刘海随横竖屏换边。键盘已经吃掉的底边不能再扣一次安全区。 */
+  body:not(.compact) {
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+    height: 100dvh;
   }
-
-  .compact .top {
-    padding: 6px 8px; font-size: 9.5px;
-    background: linear-gradient(rgba(13,11,24,.92), transparent);
+  body.keyboard { --safe-b: 0px; }
+  body:not(.compact) :is(.gate,#stage) {
+    position: absolute; top: var(--view-top, 0px);
+    height: var(--view-height, 100%); bottom: auto;
   }
-  .compact .bottom {
-    padding: 14px 7px 8px; gap: 0;
-    background: linear-gradient(transparent, rgba(13,11,24,.92) 45%);
+  .gate {
+    padding: calc(var(--safe-t) + var(--s6)) calc(var(--safe-r) + var(--s6))
+             calc(var(--safe-b) + var(--s6)) calc(var(--safe-l) + var(--s6));
   }
-  .compact .compose,
-  .compact .tally,
-  .compact .help,
-  .compact .icon.pop,
-  .compact .chip.extra { display: none; }   /* 悬浮窗只留前三个，多了会把窗口撑宽 */
-  .compact .chip { padding: 4px 9px; font-size: 10.5px; }
-  .compact .icon { padding: 3px 7px; font-size: 9.5px; }
-  .compact .note { font-size: 11.5px; padding: 4px 10px; }
-  .compact .stash { padding: 16px; gap: 10px; }
-  .compact .stash .big { font-size: 26px; }
-  .compact .stash p { font-size: 11px; }
+  body:not(.compact) :is(.top,.bottom,.help) { left: var(--safe-l); right: var(--safe-r); }
+  body:not(.compact) .top {
+    top: var(--safe-t);
+    background: linear-gradient(var(--scrim) calc(100% - var(--s2)), transparent);
+  }
+  body:not(.compact) #stage.notice .top { top: calc(var(--safe-t) + var(--s12)); }
+  body:not(.compact) .connection { top: calc(var(--safe-t) + var(--s2)); }
+  body:not(.compact) .bottom { padding-bottom: calc(var(--s4) + var(--safe-b)); }
+  body:not(.compact) .help { top: var(--safe-t); bottom: var(--safe-b); }
+  body:not(.compact) .stash {
+    padding: max(var(--s4), var(--safe-t)) max(var(--s4), var(--safe-r))
+             max(var(--s4), var(--safe-b)) max(var(--s4), var(--safe-l));
+  }
+  /* 照片从统计和顶栏下面经过时，文字也得看得清。 */
+  .tally { position: relative; background: var(--scrim); border-radius: var(--r-md); }
+  .chips {
+    --left-edge: 0px;
+    --right-edge: 0px;
+    mask-image: linear-gradient(to right, transparent, black var(--left-edge),
+                               black calc(100% - var(--right-edge)), transparent);
+    scroll-padding-inline: var(--s5);
+  }
+  .chips.more-left { --left-edge: var(--s5); }
+  .chips.more-right { --right-edge: var(--s5); }
+  .compact .chips { mask-image: none; }
+  .rows, .shots, .tracks { scrollbar-width: thin; scrollbar-color: var(--boundary) transparent; }
+  .rows:focus-visible { outline-offset: -2px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .note.still {
+    inset: auto; align-self: start; margin-top: var(--note-top);
+    width: max-content; max-width: min(90%, 440px); white-space: normal; overflow-wrap: anywhere;
+    text-align: center; border-radius: var(--r-md); animation: fadeIn var(--dur-fast);
+  }
+  .compact .note.still { max-width: 96%; margin-top: var(--hit); padding: var(--s1); }
+  @media (max-width: 600px) {
+    body:not(.compact) .help { bottom: 0; }
+    .sheet-foot { padding-bottom: calc(var(--s4) + var(--safe-b)); }
+    .bottom { padding-inline: var(--s3); }
+    .tally { justify-content: space-around; padding-inline: var(--s1); }
+    .tally span { white-space: nowrap; }
+    .who { padding-inline: var(--s1); gap: var(--s2); }
+  }
+  @media (max-height: 550px) {
+    body:not(.compact) .bottom { padding-block-start: 0; gap: 0; }
+    body:not(.compact) .tally, body:not(.compact) .nowplay { display: none; }
+    body:not(.compact) .top { padding-block: 0; }
+    .gate { gap: var(--s2); }
+    .gate :is(p,.brand) { display: none; }
+  }
+  .keyboard .tally, .keyboard .chips, .keyboard .nowplay { display: none; }
+  body.keyboard .bottom { padding-block: var(--s1); }
+  .keyboard .toast { bottom: calc(var(--s12) + var(--s6)); }
+  @media (max-height: 450px) {
+    body:not(.compact) .chips { display: none; }
+    body:not(.compact) .toast { bottom: calc(var(--s12) + var(--s8)); }
+  }
+  .keyboard .gate { gap: var(--s2); }
+  .keyboard .gate :is(p,.brand) { display: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .heart-btn { animation: none; }
-    /* delay 也要一起清掉，否则时长压到 1ms 了还得挨个等着排队出场 */
-    .spark, .ring { animation-duration: 1ms; animation-delay: 0ms; }
+    .heart-btn, .heart-btn.held, .sheet, .closing .sheet, .toast.success .glyph,
+    button[aria-busy="true"]::after { animation: none; }
+    button:not(:disabled):not(.heart-btn):active { transform: none; }
+    .compact .top, .compact .bottom, .glyph .slash { transform: none; }
+    .glyph path, button:not(.heart-btn), .compact .top, .compact .bottom { transition: var(--fade); }
+    .mote, .spark, .ring, .echo::before { display: none; }
+    .pmote {
+      bottom: auto; top: 30%; animation: stillPhoto 4s both;
+    }
+    @keyframes stillPhoto { 0%,100% { opacity: 0; } 10%,90% { opacity: var(--peak); } }
   }
 </style>
 </head>
 <body>
 
-<div class="gate" id="gate">
+<form class="gate" id="gate">
   <h1>Feel My Heartbeat</h1>
   <p>However far apart you are.<br>We share one heartbeat.</p>
-  <input id="nameInput" maxlength="12" placeholder="你的名字" autocomplete="off">
-  <input id="keyInput" type="password" placeholder="口令" autocomplete="current-password">
-  <button id="enterBtn">进入</button>
-  <span class="err" id="err"></span>
+  <label>你的名字<input id="nameInput" maxlength="12" autocomplete="username" required></label>
+  <label>房间口令<input id="keyInput" type="password" autocomplete="current-password" required></label>
+  <button type="submit" id="enterBtn">进入</button>
+  <span class="err" id="err" role="alert"></span>
   <span class="ver" id="gateVer"></span>
-</div>
+</form>
 
-<div id="stage">
+<div id="stage" inert>
+  <span class="sr-only" id="incoming" role="status"></span>
+  <div class="connection" id="connection" role="status"></div>
+  <div class="toast" id="toast" role="status"></div>
   <div class="aura"></div>
   <div class="motes" id="motes"></div>
 
@@ -533,7 +673,7 @@
       <!-- 三层光晕里的心形由脚本照着下面这颗印 -->
       <span class="glow g-mine"></span><span class="glow g-yours"></span><span class="glow g-gold"></span>
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path class="core" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        <path class="core"/>
       </svg>
     </span>
   </button>
@@ -545,24 +685,24 @@
     </span>
     <span class="spacer"></span>
     <span class="test-tag testonly">测试房间</span>
-    <button class="icon testonly" id="botBtn" title="加入一个模拟客户端，用于测试同频">同频模式</button>
-    <button class="nowplay hide" id="nowPlay" title="点击切换曲目">
+    <button class="icon testonly" id="botBtn">同频模式</button>
+    <button class="nowplay hide" id="nowPlay">
       <span class="np-name" id="npName"></span>
       <span class="np-time"><span id="npCur">0:00</span><span class="np-dur" id="npDur"></span></span>
     </button>
-    <button class="icon" id="soundBtn" title="音效">♪</button>
-    <button class="icon" id="bgmBtn" title="双方同时在线时播放音乐">♫</button>
-    <button class="icon pop" id="pickBtn" title="选择曲目，双方同步播放">选歌</button>
-    <button class="icon pop" id="helpBtn" title="使用说明">?</button>
-    <button class="icon pop" id="popBtn">悬浮窗</button>
+    <button class="icon" id="soundBtn"></button>
+    <button class="icon" id="bgmBtn"></button>
+    <button class="icon pop" id="pickBtn"></button>
+    <button class="icon pop" id="helpBtn"></button>
+    <button class="icon pop" id="popBtn"></button>
   </div>
 
   <div class="bottom">
     <div class="chips" id="chips"></div>
     <div class="compose">
-      <button id="photoBtn" title="上传照片，照片会在对方的屏幕上飘过">照片</button>
-      <input id="noteInput" maxlength="60" placeholder="Say something..." autocomplete="off">
-      <button id="sendNote">发送</button>
+      <button id="photoBtn"></button>
+      <input id="noteInput" maxlength="60" placeholder="写一张纸条…" aria-label="纸条，最多六十字" autocomplete="off">
+      <button id="sendNote"></button>
     </div>
     <div class="tally">
       <span>今天 <b id="todayN">0</b>　你 <b id="mineN">0</b>　对方 <b id="yoursN">0</b></span>
@@ -570,14 +710,14 @@
     </div>
   </div>
 
-  <div class="help hide" id="help">
+  <div class="help hide" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="sheet">
       <div class="sheet-top">
-        <span class="eyebrow">使用说明</span>
-        <button class="icon" id="helpClose">关闭</button>
+        <span class="eyebrow" id="helpTitle">使用说明</span>
+        <button class="icon" id="helpClose"></button>
       </div>
 
-      <div class="rows">
+      <div class="rows" tabindex="0" aria-label="使用说明正文">
         <div class="row">
           <i class="sw mine"></i>
           <div>
@@ -622,7 +762,7 @@
           <i class="sw yours"></i>
           <div>
             <b>照片</b>
-            <span>点击底部的「照片」上传。你的照片会在对方的屏幕上从下向上飘过，对方的照片同样出现在你这边；触发同频时，双方的照片一同飘出。</span>
+            <span>点击输入框左侧的照片图标上传。你的照片会在对方的屏幕上从下向上飘过，对方的照片同样出现在你这边；触发同频时，双方的照片一同飘出。</span>
           </div>
         </div>
 
@@ -638,7 +778,7 @@
           <i class="sw gold"></i>
           <div>
             <b>切换曲目</b>
-            <span>点击顶栏的「选歌」，或点击当前播放的曲目，会列出全部曲目。选定一首后，对方一同切换，双方从头开始播放。「换一首」为随机重新选择。</span>
+            <span>点击顶栏的列表图标或正在播放的歌名，即可查看全部曲目。选定一首后，对方一同切换，双方从头开始播放。「换一首」为随机重新选择。</span>
           </div>
         </div>
 
@@ -659,15 +799,15 @@
         </div>
       </div>
 
-      <div class="sheet-foot">右上角 ♪ 关闭音效　·　♫ 仅关闭本端的音乐　·　随时点击 ? 可再次查看　·　<span id="helpVer"></span></div>
+      <div class="sheet-foot">扬声器控制音效与震动，音符只控制本端音乐。　·　<span id="helpVer"></span></div>
     </div>
   </div>
 
-  <div class="help hide" id="picker">
+  <div class="help hide" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
     <div class="sheet">
       <div class="sheet-top">
-        <span class="eyebrow">选择曲目</span>
-        <button class="icon" id="pickClose">关闭</button>
+        <span class="eyebrow" id="pickerTitle">选择曲目</span>
+        <button class="icon" id="pickClose"></button>
       </div>
       <div class="tracks" id="tracks"></div>
       <div class="sheet-foot pick-foot">
@@ -677,22 +817,22 @@
     </div>
   </div>
 
-  <div class="help hide" id="photoBox">
+  <div class="help hide" id="photoBox" role="dialog" aria-modal="true" aria-labelledby="photoBoxTitle">
     <div class="sheet">
       <div class="sheet-top">
-        <span class="eyebrow">照片</span>
-        <button class="icon" id="photoClose">关闭</button>
+        <span class="eyebrow" id="photoBoxTitle">照片</span>
+        <button class="icon" id="photoClose"></button>
       </div>
       <div class="shots" id="shots"></div>
       <div class="sheet-foot pick-foot">
         <button class="chip" id="photoAdd">上传照片</button>
-        <span id="photoHint"></span>
+        <span id="photoHint" role="status"></span>
       </div>
     </div>
     <input type="file" id="photoInput" accept="image/*" multiple hidden>
   </div>
 
-  <div class="stash hide" id="stash">
+  <div class="stash hide" id="stash" role="dialog" aria-modal="true" aria-labelledby="stashBig stashText">
     <div class="big" id="stashBig">0</div>
     <p id="stashText"></p>
     <button id="stashBtn">全部展开</button>
@@ -721,12 +861,13 @@
         photoInput = $('photoInput');
 
   const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
-  const C = { mine: '#ff5f8d', yours: '#5ec8ff', gold: '#ffd76e' };
-  // 前三个悬浮窗里也留着；QUICK_MORE 只在大窗口出现，
+  const C = { mine: 'var(--mine)', yours: 'var(--yours)', gold: 'var(--gold)' };
+  // 前四个悬浮窗里也留着；QUICK_MORE 只在大窗口出现，
   // 免得把只有 200px 宽的悬浮窗撑开
   const QUICK = ['想你', '抱抱', '亲亲', '爱你'];
   const QUICK_MORE = ['早安', '在干嘛', '晚安', '睡了吗', '吃什么', '去哪玩'];
 
+  let serverVersion = '';
   let myName = '', myKey = '', myId = '';
 
   // 这台设备的固定编号，存在本地，刷新和重开都不变。
@@ -740,18 +881,23 @@
     } catch (e) { return Math.random().toString(36).slice(2); }   // 无痕模式没得存，至少一次会话内是稳的
   })();
 
-  let remoteTimer = null, syncTimer = null;
+  dot.addEventListener('animationend', () => dot.classList.remove('echo'));
+  let remoteTimer = null, syncTimer = null, echoUntil = 0;
   let graceTimer = null, reconnectTimer = null;
   let soundOn = true;
   let bgmPref = true;
   let togetherFrom = 0;
 
   const doc = () => stage.ownerDocument;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tokens = getComputedStyle(stage);
+  const times = {};
+  for (const speed of ['fast', 'base', 'slow']) times[speed] = parseFloat(tokens.getPropertyValue('--dur-' + speed));
+  let motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motion.matches;
 
   // 版本号只写在这一处，登录页和说明面板里的都从这里填。
   // 服务端那边的信息不在这个页面里，全都挪去了 /debug（只读，不进房间）
-  const VERSION = '1.3.10';
+  const VERSION = '1.3.11';
   $('gateVer').textContent = 'v' + VERSION;
   $('helpVer').textContent = 'v' + VERSION;
 
@@ -763,7 +909,185 @@
   const botBtn = $('botBtn');
   if (TEST) {
     stage.classList.add('test');
+    botBtn.setAttribute('aria-pressed', 'false');
     document.title = '测试房间 · Feel My Heartbeat';
+  }
+
+  /* 图标模板跟着舞台走。悬浮窗有自己的 document，不能让里面的按钮回主窗口找图形。 */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const paths = {
+    sound: 'M11 4 5.8 8.5H3v7h2.8L11 20z M15 8.5a5 5 0 0 1 0 7 M18 5a9.5 9.5 0 0 1 0 14',
+    music: 'M9 17.5V6l11-2v11.5 M9 10l11-2 M9 17.5a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0 M20 15.5a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+    list: 'M3 5h15 M3 10h9 M3 15h6 M17 17V9l4 1 M17 17a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+    help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.7 2.5Q12 12.5 12 14 M12 17v.15',
+    window: 'M8 20H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v2 M13 12h7q2 0 2 2v4q0 2-2 2h-7q-2 0-2-2v-4q0-2 2-2Z',
+    photo: 'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3Z M3 17l4-4q1-1 2 0l2 2 5-5q1-1 2 0l3 3 M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+    send: 'M4 11 20 3q1.5-.7 1 1l-6 16q-.6 1.6-1.6.1L10 14 4 12.6Q2.2 12 4 11Z M10 14 20.6 3.5',
+    close: 'M6 6l12 12 M18 6 6 18',
+    trash: 'M4 6h16 M9 6V4q0-1 1-1h4q1 0 1 1v2 M6 6l1 13q.2 2 2 2h6q1.8 0 2-2l1-13 M10 10v7 M14 10v7',
+    add: 'M12 5v14 M5 12h14',
+    skip: 'M5 5l10 7-10 7z M19 5v14',
+    slash: 'M3 3l18 18',
+    check: 'M4 12l5 5L20 6',
+  };
+  const icons = new WeakMap();
+  function icon(name) {
+    const d = doc();
+    if (!icons.has(d)) icons.set(d, new Map());
+    const cache = icons.get(d);
+    if (!cache.has(name)) {
+      const svg = d.createElementNS(SVGNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'glyph');
+      svg.setAttribute('aria-hidden', 'true');
+      const line = d.createElementNS(SVGNS, 'path');
+      line.setAttribute('d', paths[name]);
+      svg.appendChild(line);
+      if (name === 'sound' || name === 'music') {
+        const slash = line.cloneNode();
+        slash.setAttribute('d', paths.slash);
+        slash.setAttribute('class', 'slash');
+        svg.appendChild(slash);
+      }
+      cache.set(name, svg);
+    }
+    return cache.get(name).cloneNode(true);
+  }
+  function iconButton(button, name, label) {
+    button.classList.add('icon-only');
+    button.setAttribute('aria-label', label);
+    button.replaceChildren(icon(name));
+  }
+  iconButton(soundBtn, 'sound', '音效与震动');
+  iconButton(bgmBtn, 'music', '本端音乐');
+  iconButton(pickBtn, 'list', '选择曲目');
+  iconButton(helpBtn, 'help', '使用说明');
+  iconButton(popBtn, 'window', '打开悬浮窗');
+  iconButton(photoBtn, 'photo', '管理照片');
+  iconButton(sendNote, 'send', '发送纸条');
+  for (const close of [helpClose, pickClose, photoClose]) iconButton(close, 'close', '关闭');
+  photoAdd.prepend(icon('add'));
+  pickSkip.prepend(icon('skip'));
+
+  const tip = doc().createElement('div');
+  tip.className = 'tooltip';
+  tip.setAttribute('aria-hidden', 'true');  // 按钮自己已有读屏名称，不重复念一遍
+  stage.appendChild(tip);
+  let tipTimer, tipOwner;
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tipOwner = null;
+    tip.classList.remove('visible');
+  }
+  function showTip(e) {
+    const b = e.target.closest('button');
+    if (!b || b.disabled || b === tipOwner || !doc().defaultView.matchMedia('(hover:hover)').matches) return;
+    if (e.type === 'focusin' && !b.matches(':focus-visible')) return;
+    const label = b.dataset.tip || (b.classList.contains('icon-only') && b.getAttribute('aria-label'));
+    if (!label) return;
+    hideTip();
+    tipOwner = b;
+    tipTimer = setTimeout(() => {
+      if (!b.isConnected || !b.getClientRects().length || b.disabled) return hideTip();
+      tip.textContent = label;
+      const r = b.getBoundingClientRect(), gap = 8;
+      const y = r.top - stage.getBoundingClientRect().top;
+      const x = Math.min(stage.clientWidth - tip.offsetWidth - gap, r.left + (r.width - tip.offsetWidth) / 2);
+      tip.style.left = Math.max(gap, x) + 'px';
+      tip.style.top = (y < tip.offsetHeight + gap * 2 ? y + r.height + gap : y - tip.offsetHeight - gap) + 'px';
+      tip.classList.add('visible');
+    }, e.type === 'focusin' ? 0 : 420);
+  }
+  stage.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') showTip(e); });
+  stage.addEventListener('focusin', showTip);
+  stage.addEventListener('pointerout', e => { if (tipOwner === e.target) hideTip(); });
+  stage.addEventListener('focusout', hideTip);
+  stage.addEventListener('pointerdown', hideTip);
+  stage.addEventListener('scroll', hideTip, true);
+  stage.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hideTip();
+  });
+
+  /* 三个面板共用一条进出路径。首次说明和暂存可能同时来，先看到的那个读完再开下一个。 */
+  const topBar = stage.querySelector('.top'), bottomBar = stage.querySelector('.bottom');
+  const connection = $('connection'), toast = $('toast'), incoming = $('incoming');
+  let modal = null, returnTo = null, toastTimer, noticeTimer;
+  const waitingStash = [];
+  function busy(button, on) {
+    button.disabled = on;
+    button.setAttribute('aria-busy', String(on));
+  }
+  function say(message, success = false) {
+    clearTimeout(toastTimer);
+    toast.classList.toggle('success', success);
+    toast.textContent = message;
+    if (success) toast.prepend(icon('check'));
+    toastTimer = setTimeout(() => { toast.textContent = ''; }, 2200);
+  }
+  function notice(text, issue = false) {
+    clearTimeout(noticeTimer);
+    connection.textContent = text;
+    connection.classList.toggle('issue', issue);
+    stage.classList.toggle('notice', !!text);
+    positionNotes();
+    if (text && !issue) noticeTimer = setTimeout(() => notice(''), 2400);
+  }
+  function present(box, opener) {
+    if (modal) return;
+    hideTip();
+    if (holding) holdEnd();
+    modal = box;
+    returnTo = opener || heart;
+    for (const el of [topBar, bottomBar, heart]) el.inert = true;
+    box.classList.remove('hide', 'closing');
+    box.inert = false;
+    box.querySelector('button').focus({ preventScroll: true });
+  }
+  function dismiss(box) {
+    if (modal !== box) return;
+    hideTip();
+    modal = null;
+    box.inert = true;
+    box.classList.add('closing');
+    // 退场的时候又点开了，就别让上一次的收尾把新面板关掉。
+    setTimeout(() => {
+      if (box.classList.contains('closing')) {
+        box.classList.add('hide');
+        box.classList.remove('closing');
+      }
+    }, times.fast);
+    for (const el of [topBar, bottomBar, heart]) el.inert = false;
+    const target = returnTo && returnTo.getClientRects().length && !returnTo.disabled ? returnTo : heart;
+    target.focus({ preventScroll: true });
+    if (waitingStash.length) playStash(waitingStash.shift());
+    else readNext();
+  }
+  for (const box of [helpBox, pickBox, photoBox]) {
+    box.addEventListener('click', e => { if (e.target === box) dismiss(box); });
+    box.querySelector('.sheet-top button').addEventListener('click', () => dismiss(box));
+  }
+  stage.addEventListener('keydown', e => {
+    if (!modal) return;
+    if (e.key === 'Escape' && modal !== stashBox) {
+      e.preventDefault();
+      dismiss(modal);
+    } else if (e.key === 'Tab') {
+      const items = [...modal.querySelectorAll('button:enabled, [tabindex="0"]')];
+      const i = items.indexOf(doc().activeElement);
+      if (i < 0 || (e.shiftKey ? i === 0 : i === items.length - 1)) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0]?.focus();
+      }
+    }
+  });
+  // 清单可能在键盘选到一半时被对端更新。尽量留在原位置，最后一项消失才往前退。
+  function rememberFocus(list, fallback) {
+    const i = [...list.querySelectorAll('button')].indexOf(doc().activeElement);
+    return () => {
+      if (i < 0) return;
+      const buttons = list.querySelectorAll('button:enabled');
+      (buttons[Math.min(i, buttons.length - 1)] || fallback).focus({ preventScroll: true });
+    };
   }
 
   /* ================= 声音 ================= */
@@ -789,13 +1113,14 @@
 
   function setSound(on) {
     soundOn = on;
+    if (!on && navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(0);
     // 关的时候把整条音频链掐掉，不只是拦住下一声。连发的时候提示音是提前排好队的，
     // 最长还有 0.9 秒的尾巴 —— 光拦新的，听着就像「关了还在响」
     if (ac) {
       try { on ? ac.resume() : ac.suspend(); } catch (e) {}
     }
-    soundBtn.textContent = on ? '♪' : '♪̸';
-    soundBtn.style.color = on ? 'var(--text)' : 'var(--dim)';
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.dataset.tip = (on ? '关闭' : '开启') + '音效与震动';
     try { localStorage.setItem('heart-sound', on ? '1' : '0'); } catch (e) {}
   }
 
@@ -804,7 +1129,7 @@
   //
   // 放哪首、放到哪儿，只有服务端那一份说了算（见 server.js 的「同一首歌，同一处」）：
   // 两个人听到的永远是同一首、同一处；谁都可以点开清单挑一首，另一边跟着换。
-  // 右上角的 ♫ 只管自己这边的耳朵 —— 你关掉了，TA 那边照放不误。
+  // 右上角的音符 只管自己这边的耳朵 —— 你关掉了，TA 那边照放不误。
   const BGM_VOL   = 0.32;   // 音量，别盖过心跳的提示音
   const BGM_FADE  = 2000;   // 淡入淡出各用多少毫秒
   const BGM_DRIFT = 1.2;    // 跟服务端说的位置差过这么多秒，就悄悄拽回去
@@ -854,10 +1179,10 @@
     nowPlay.classList.toggle('hide', !on);
     if (!on) return;
     npName.textContent = bgmNow.replace(/\.[^.]+$/, '');   // 扩展名不用给人看
-    nowPlay.title = bgmNow + (bgmBy ? ' · 由 ' + bgmBy + ' 选定' : '') + '　点击切换曲目';
+    nowPlay.dataset.tip = bgmNow + (bgmBy ? ' · 由 ' + bgmBy + ' 选定' : '') + '　点击切换曲目';
     npCur.textContent = mmssOf(a.currentTime);
     npDur.textContent = a.duration ? ' / ' + mmssOf(a.duration) : '';
-    nowPlay.style.setProperty('--p', (a.duration ? (a.currentTime / a.duration) * 100 : 0).toFixed(1) + '%');
+    nowPlay.style.setProperty('--p', (a.duration ? a.currentTime / a.duration : 0).toFixed(4));
   }
 
   // 跟大家对一下时。差得不多就别动 —— 每改一次 currentTime 都是一次可闻的顿挫
@@ -906,6 +1231,7 @@
       if (err && err.name === 'NotAllowedError') {
         // 浏览器不让自动出声（这个页面还没被点过）。记一笔，下次点心跳时补上
         bgmBlocked = true;
+        if (!offline) notice('点击心跳即可恢复音乐');
         bgmLabel();
       } else if (!err || err.name !== 'AbortError') {
         bgmFail(seq);                              // AbortError 是换歌打断的，不算这一首的错
@@ -1006,9 +1332,9 @@
   }
 
   function bgmLabel() {
-    bgmBtn.textContent = bgmPref ? '♫' : '♫̸';
-    bgmBtn.style.color = !bgmPref ? 'var(--dim)' : (bgmNow ? 'var(--mine)' : 'var(--text)');
-    bgmBtn.title = !bgmPref ? '本端的音乐已关闭 —— 对方仍在播放'
+    bgmBtn.setAttribute('aria-pressed', String(bgmPref));
+    bgmBtn.classList.toggle('playing', !!(bgmPref && bgmNow));
+    bgmBtn.dataset.tip = !bgmPref ? '本端的音乐已关闭 —— 对方仍在播放'
       : bgmBlocked ? '点击心跳即可恢复播放'
       : bgmNow ? '正在播放：' + bgmNow + (bgmBy ? ' · 由 ' + bgmBy + ' 选定' : '')
       : bgmDead ? 'music 中的文件当前浏览器均无法播放'
@@ -1027,11 +1353,13 @@
 
   /* ---- 选一首 ---- */
   // 清单是服务器 music 文件夹里的全部曲目。点哪首，两个人就一起从这首的开头听。
-  function pickerOpen() { return !pickBox.classList.contains('hide'); }
+  function pickerOpen() { return modal === pickBox; }
 
-  function setPicker(open) {
-    pickBox.classList.toggle('hide', !open);
-    if (open) { bgmLoad(); renderTracks(); pickClose.focus(); } else heart.focus();
+  function setPicker(open, opener) {
+    if (!open) return dismiss(pickBox);
+    present(pickBox, opener);
+    bgmLoad();
+    renderTracks();
   }
 
   // 一个人的时候没有音乐这回事，服务端也不认，别让人白点
@@ -1041,12 +1369,13 @@
     if (!pickerOpen()) return;        // 没开着就不用画
     const d = doc();
     const usable = pickable();
+    const restore = rememberFocus(tracksBox, pickClose);
     tracksBox.textContent = '';
 
     if (!bgmTracks.length) {
       const p = d.createElement('p');
       p.className = 'track-empty';
-      p.textContent = '服务器的 music 文件夹中暂无曲目。放入音频文件即可，无需重启服务。';
+      p.textContent = bgmLoading ? '正在读取曲目…' : '暂时没有可播放的曲目。';
       tracksBox.appendChild(p);
     }
 
@@ -1065,10 +1394,11 @@
       tracksBox.appendChild(b);
     });
 
+    restore();
     pickSkip.disabled = !usable || !bgmTracks.length;
     pickHint.textContent = !usable ? '对方上线后音乐才会播放'
-      : !bgmPref ? '本端的音乐已关闭，可通过右上角 ♫ 开启'
-      : '选定一首后对方一同切换 —— 双方播放的是同一进度';
+      : !bgmPref ? '本端的音乐已关闭，可通过右上角的音符开启'
+      : '选歌后，双方从头同步播放';
   }
 
   function pickTrack(name) {
@@ -1081,7 +1411,6 @@
   /* ================= 粒子 ================= */
   /* 一颗心的 svg 每次都现搭太亏，照着模子印。舞台会被搬进悬浮窗，
      换了 document 模子也得跟着换，所以记一下是哪个 document 的 */
-  const SVGNS = 'http://www.w3.org/2000/svg';
   let tplDoc = null, sparkTpl = null, moteTpl = null;
   function heartSvg(d) {
     const svg = d.createElementNS(SVGNS, 'svg');
@@ -1116,6 +1445,7 @@
   let sparkAlive = 0;
 
   function sparks(color, n, spread, step, reserve) {
+    if (reduced) return;
     n = Math.min(n, SPARK_MAX + (reserve || 0) - sparkAlive);
     if (n <= 0) return;
     tpls();
@@ -1150,30 +1480,36 @@
     }, last + 80);
   }
 
+  // 同频时两边的点击和服务器的金色消息会挨着来，别让一圈圈波纹盖住心。
+  let waveAt = 0;
   function ring(color) {
+    if (reduced) return;
+    const gold = color === C.gold;
+    if (gold) {
+      const now = performance.now();
+      if (waveAt && now - waveAt < 800) return;
+      waveAt = now;
+    } else if (stage.classList.contains('synced')) return;
     const el = doc().createElement('span');
-    el.className = 'ring';
+    el.className = gold ? 'ring gold' : 'ring';
     el.style.color = color;
     stage.appendChild(el);
     el.addEventListener('animationend', () => el.remove());
   }
 
   /* ---- 背景小爱心：一直在冒，颜色跟着「TA 在不在」变 ---- */
-  const MOTE_EVERY = 500;   // 平均隔多久冒一颗，毫秒
+  const MOTE_EVERY = 820;   // 平均隔多久冒一颗，毫秒
   const MOTE_RISE  = 15;     // 从底下飘到顶上要多少秒，越大越慢
   let moteTimer = null;
 
   function mote() {
     tpls();
-    const h = stage.clientHeight || 480;
     const size = 9 + Math.random() * 13;
 
     const el = moteTpl.cloneNode(true);
-    el.style.left = (3 + Math.random() * 94) + '%';
+    el.style.setProperty('--lane', (Math.random() - .5).toFixed(3));
     el.style.setProperty('--size', size.toFixed(1) + 'px');
-    el.style.setProperty('--ty', '-' + (h + size * 2 + 40).toFixed(0) + 'px');
     el.style.setProperty('--dur', (MOTE_RISE * (0.8 + Math.random() * 0.6)).toFixed(1) + 's');
-    el.style.setProperty('--sway', (2.6 + Math.random() * 2.6).toFixed(1) + 's');
     el.style.setProperty('--sx', (8 + Math.random() * 16).toFixed(0) + 'px');
     el.style.setProperty('--rot', (5 + Math.random() * 12).toFixed(0) + 'deg');
     el.style.setProperty('--peak', (0.16 + Math.random() * 0.16).toFixed(2));
@@ -1242,12 +1578,12 @@
     let t = thumbs.get(k);
     if (t) return t;
     t = (async () => {
-      const img = new Image();
+      const img = doc().createElement('img');
       img.src = photoUrl(p);
       await img.decode();
       const s = PHOTO_THUMB / Math.min(img.naturalWidth, img.naturalHeight);
       if (s >= 1) return img.src;                 // 本来就不大，不用缩
-      const c = document.createElement('canvas');
+      const c = doc().createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * s));
       c.height = Math.max(1, Math.round(img.naturalHeight * s));
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -1272,7 +1608,9 @@
   function photoMote(p, opt) {
     opt = opt || {};
     const d = doc();
-    if (!p || reduced || d.hidden || d.body.classList.contains('compact')) return;
+    if (!p || d.hidden || d.body.classList.contains('compact')) return;
+    // 少动态模式只在收到新照片或同频时定点短显，不让一排照片挤在心上。
+    if (reduced) opt = { x: .08 };
     const h = stage.clientHeight || 480;
     const size = opt.big ? 88 + Math.random() * 36 : 58 + Math.random() * 30;
     const x = opt.x != null ? opt.x : Math.random();
@@ -1291,18 +1629,20 @@
     el.style.setProperty('--ty', '-' + (h + size * 2.6 + 40).toFixed(0) + 'px');
     el.style.setProperty('--dur', ((opt.big ? 8 : PHOTO_RISE) * (0.85 + Math.random() * 0.3)).toFixed(1) + 's');
     el.style.setProperty('--delay', (opt.delay || 0) + 'ms');
-    el.style.setProperty('--sway', (3 + Math.random() * 2.5).toFixed(1) + 's');
     el.style.setProperty('--sx', (6 + Math.random() * 12).toFixed(0) + 'px');
     el.style.setProperty('--rot', (2 + Math.random() * 6).toFixed(0) + 'deg');
     el.style.setProperty('--peak', opt.big ? '0.95' : (0.6 + Math.random() * 0.2).toFixed(2));
 
     el.addEventListener('animationend', e => {
-      if (e.animationName === 'moteRise') el.remove();
+      if (e.animationName === 'moteRise' || e.animationName === 'stillPhoto') el.remove();
     });
     // 先解码好再放上去，免得飘出来一个空框。取不到（刚被删掉）就算了
     photoThumb(p)
       .then(u => { img.src = u; return img.decode(); })
-      .then(() => motesBox.appendChild(el), () => {});
+      .then(() => {
+        if (reduced) motesBox.querySelector('.pmote')?.remove();
+        motesBox.appendChild(el);
+      }, () => {});
   }
 
   function photoLoop() {
@@ -1325,7 +1665,7 @@
     if (now - photoBurstAt < PHOTO_BURST_GAP) return;
     photoBurstAt = now;
 
-    const pick = shuffled(photos).slice(0, PHOTO_BURST);
+    const pick = shuffled(photos).slice(0, reduced ? 1 : PHOTO_BURST);
     pick.forEach((p, i) => photoMote(p, {
       big: true,
       x: (i + 0.2 + Math.random() * 0.6) / pick.length,
@@ -1343,11 +1683,12 @@
 
   /* ---- 照片面板：上传、看自己传过哪些、删掉 ---- */
   let photoMsg = '', uploading = false;
-  const photoOpen = () => !photoBox.classList.contains('hide');
+  const photoOpen = () => modal === photoBox;
 
-  function setPhotoSheet(open) {
-    photoBox.classList.toggle('hide', !open);
-    if (open) { if (!uploading) photoMsg = ''; renderShots(); photoClose.focus(); } else heart.focus();
+  function setPhotoSheet() {
+    present(photoBox, photoBtn);
+    if (!uploading) photoMsg = '';
+    renderShots();
   }
 
   function photoSay(msg) { photoMsg = msg; photoHint.textContent = msg; }
@@ -1356,12 +1697,13 @@
     if (!photoOpen()) return;
     const d = doc();
     const mine = photos.filter(p => p.owner === myName);
+    const restore = rememberFocus(shotsBox, photoClose);
     shotsBox.textContent = '';
 
     if (!mine.length) {
       const p = d.createElement('p');
       p.className = 'track-empty';
-      p.textContent = '尚未上传照片。上传后，你的照片会在对方的屏幕上从下向上飘过；触发同频时，双方的照片一同飘出。';
+      p.textContent = '上传一张照片，让它飘过对方的屏幕。';
       shotsBox.appendChild(p);
     }
 
@@ -1373,9 +1715,7 @@
       img.loading = 'lazy';
       img.src = photoUrl(ph);
       const del = d.createElement('button');
-      del.textContent = '×';
-      del.title = '删除这张照片';
-      del.setAttribute('aria-label', '删除这张照片');
+      iconButton(del, 'trash', '删除第 ' + (shotsBox.childElementCount + 1) + ' 张照片');
       del.addEventListener('click', () => {
         if (confirm('删除这张照片？对方那边也将不再显示。')) wsSend({ t: 'photo', act: 'delete', file: ph.file });
       });
@@ -1384,7 +1724,8 @@
       shotsBox.appendChild(box);
     });
 
-    photoAdd.disabled = uploading;
+    restore();
+    busy(photoAdd, uploading);
     photoHint.textContent = photoMsg || '你 ' + mine.length + ' 张 · 对方 ' + (photos.length - mine.length) + ' 张';
   }
 
@@ -1393,15 +1734,15 @@
   async function shrink(file) {
     const url = URL.createObjectURL(file);
     try {
-      const img = new Image();
+      const img = doc().createElement('img');
       img.src = url;
       try { await img.decode(); } catch (e) { throw new Error('无法读取该图片'); }
       const k = Math.min(1, PHOTO_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
+      const c = doc().createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * k));
       c.height = Math.max(1, Math.round(img.naturalHeight * k));
       const g = c.getContext('2d');
-      g.fillStyle = '#0d0b18';          // 透明的 PNG 转成 JPEG 会是黑底，干脆铺成页面的底色
+      g.fillStyle = getComputedStyle(stage).getPropertyValue('--ink').trim();          // 透明的 PNG 转成 JPEG 会是黑底，干脆铺成页面的底色
       g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 0, 0, c.width, c.height);
       const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.85));
@@ -1426,7 +1767,7 @@
     if (!files.length || uploading) return;
     if (!myId) return photoSay('尚未连接到服务器，请稍后重试');
     uploading = true;
-    photoAdd.disabled = true;
+    busy(photoAdd, true);
     let ok = 0, err = '';
     for (let i = 0; i < files.length; i++) {
       photoSay('正在上传 ' + (i + 1) + ' / ' + files.length);
@@ -1443,13 +1784,19 @@
       }
     }
     uploading = false;
-    photoAdd.disabled = false;
+    busy(photoAdd, false);
     photoInput.value = '';            // 同一张删了再传一次，也得触发 change
     photoSay(!err ? '已上传 ' + ok + ' 张' : ok ? '已上传 ' + ok + ' 张，其余失败：' + err : err);
+    if (!photoOpen()) say(photoMsg, !err);
   }
 
   // 三层光晕各印一颗心，去掉 core 这个类，颜色交给 .g-* 的规则
+  const brand = heartSvg(doc());
+  brand.classList.add('brand');
+  brand.setAttribute('aria-hidden', 'true');
+  gate.prepend(brand);
   const heartBeat = heart.querySelector('.beat');
+  heartBeat.querySelector('.core').setAttribute('d', HEART);
   heart.querySelectorAll('.glow').forEach(g => {
     const svg = heartBeat.lastElementChild.cloneNode(true);
     svg.firstElementChild.removeAttribute('class');
@@ -1461,9 +1808,9 @@
   // 每点一下整页同步排一次版，连发时一秒五次
   const POP_EASE = 'cubic-bezier(.28,.9,.36,1)';
   const POP = [
-    { offset: 0,   transform: 'scale(1) translateY(0)' },
-    { offset: .18, transform: 'scale(.78) translateY(2%)' },
-    { offset: .46, transform: 'scale(1.22) translateY(-2%)' },
+    { offset: 0,   transform: 'scale(.92) translateY(0)' },
+    { offset: .16, transform: 'scale(.84) translateY(2%)' },
+    { offset: .46, transform: 'scale(1.15) translateY(-2%)' },
     { offset: .68, transform: 'scale(.94) translateY(0)' },
     { offset: .85, transform: 'scale(1.05) translateY(0)' },
     { offset: 1,   transform: 'scale(1) translateY(0)' },
@@ -1476,14 +1823,16 @@
   let popAnim = null;
 
   function popHeart(soft) {
-    if (reduced || !heartBeat.animate) return;
+    if (!heartBeat.animate) return;
     if (popAnim) popAnim.cancel();
-    popAnim = heartBeat.animate(soft ? POP_SOFT : POP, { duration: soft ? 200 : 440 });
+    popAnim = reduced
+      ? heartBeat.animate([{ opacity: .7 }, { opacity: 1 }], { duration: times.fast })
+      : heartBeat.animate(soft ? POP_SOFT : POP, { duration: soft ? 200 : 440 });
   }
 
   function burst(who, n) {
     const color = C[who] || C.mine;
-    popHeart(holding);
+    popHeart(!!holdLoop);
     ring(color);
     sparks(color, Math.min(n, 26), 1, 42);
 
@@ -1492,7 +1841,7 @@
       clearTimeout(remoteTimer);
       remoteTimer = setTimeout(() => stage.classList.remove('remote'), 1400);
     }
-    if (navigator.vibrate) navigator.vibrate(who === 'mine' ? 12 : [10, 40, 18]);
+    if (soundOn && navigator.vibrate) navigator.vibrate(who === 'mine' ? 12 : [10, 40, 18]);
     tone(who === 'mine' ? [660] : [880], 0.5, 0.06);
   }
 
@@ -1503,11 +1852,11 @@
     syncTimer = setTimeout(() => stage.classList.remove('synced'), 2000);
 
     ring(C.gold);
-    setTimeout(() => ring(C.gold), 180);
-    sparks(C.gold, 30, 1.5, 34, SPARK_GOLD);
+    if (reduced) say('同频了');
+    sparks(C.gold, SPARK_GOLD, 1.3, 34, SPARK_GOLD);
     photoBurst();
 
-    if (navigator.vibrate) navigator.vibrate([16, 50, 16, 50, 40]);
+    if (soundOn && navigator.vibrate) navigator.vibrate([16, 50, 16, 50, 40]);
     tone([523, 659, 784, 1047], 0.9, 0.05);
   }
 
@@ -1523,16 +1872,77 @@
   /* ---- 弹幕参数：飘得快慢调 NOTE_SPEED 就行 ---- */
   const NOTE_SPEED  = 100;   // 横向速度，px/秒
   const NOTE_LANES  = 4;     // 上中部分排几条轨道
-  const NOTE_TOP    = 0.1;  // 第一条轨道离顶部的比例
-  const NOTE_LANE_H = 34;    // 轨道行高 px
+  const NOTE_LANE_H = 44;    // 轨道行高 px
   const NOTE_GAP    = 26;    // 同轨道前后两条之间至少留的间距 px
   const laneFree = new Array(NOTE_LANES).fill(0);   // 每条轨道下次可用的时刻
+
+  // 减少动态效果时按收到的顺序读，长纸条多留一会儿。不能只把横移动画关掉，
+  // 那样纸条就一直停在屏幕右边，连暂存的那几条也一起看不到了。
+  const stillNotes = [];
+  let reading = false;
+  function readNext() {
+    if (reading || !stillNotes.length || modal || doc().hidden) return;
+    reading = true;
+    const el = stillNotes.shift();
+    el.removeAttribute('style');
+    el.className = 'note still';
+    el.style.color = C[el.dataset.who];
+    positionNotes();
+    stage.appendChild(el);
+    setTimeout(() => {
+      el.remove();
+      reading = false;
+      readNext();
+    }, Math.max(3200, el.textContent.length * 200));
+  }
+  function showStill(el) {
+    el.remove();
+    stillNotes.push(el);
+    readNext();
+  }
+  function motionChanged(e) {
+    reduced = e.matches;
+    if (reduced) {
+      popAnim?.cancel();
+      motesOn(false);
+      clearTimeout(photoTimer);
+      photoTimer = null;
+      motesBox.replaceChildren();
+      stage.querySelectorAll('.spark,.ring').forEach(el => el.remove());
+      stage.querySelectorAll('.note.fly').forEach(showStill);
+      laneFree.fill(0);
+      dot.classList.remove('echo');
+    } else if (gate.classList.contains('hide')) {
+      motesOn(true);
+      photoLoop();
+    }
+  }
+  motion.addEventListener('change', motionChanged);
+  document.addEventListener('visibilitychange', readNext);
+
+  function movedStage() {
+    // 旧窗口的弹幕轨道可能比新窗口还高，换过来时把在途纸条依次读完。
+    motion.removeEventListener('change', motionChanged);
+    motion = doc().defaultView.matchMedia('(prefers-reduced-motion: reduce)');
+    motion.addEventListener('change', motionChanged);
+    if (reduced !== motion.matches) motionChanged(motion);
+    stage.querySelectorAll('.note.fly').forEach(showStill);
+    laneFree.fill(0);
+    positionNotes();
+    readNext();
+  }
 
   function showNote(text, who) {
     const el = doc().createElement('div');
     el.className = 'note';
+    el.dataset.who = who;
+    if (who === 'yours') {
+      tone([740, 988], 0.4, 0.05);
+      incoming.textContent = '对方的纸条，' + text;
+    }
     el.style.color = C[who] || C.mine;
     el.textContent = text;
+    if (reduced || modal || reading || stillNotes.length) return showStill(el);
     stage.appendChild(el);
 
     const compact = doc().body.classList.contains('compact');
@@ -1543,23 +1953,28 @@
 
     // 找一条空着的轨道；都占着就用最早腾出来的那条。起点随机，免得老堆在第一行
     const now = performance.now();
-    const start = Math.floor(Math.random() * NOTE_LANES);
+    const top = topBar.offsetTop + topBar.offsetHeight + (compact ? 0 : 8);
+    const lanes = compact ? 1 : Math.min(NOTE_LANES, Math.max(1, Math.floor((h * .4 - top) / NOTE_LANE_H)));
+    const start = Math.floor(Math.random() * lanes);
     let lane = start, best = Infinity;
-    for (let i = 0; i < NOTE_LANES; i++) {
-      const k = (start + i) % NOTE_LANES;
+    for (let i = 0; i < lanes; i++) {
+      const k = (start + i) % lanes;
       if (laneFree[k] <= now) { lane = k; break; }
       if (laneFree[k] < best) { best = laneFree[k]; lane = k; }
     }
     // 这条的尾巴离开右边缘之前，同轨道不再排下一条
-    laneFree[lane] = now + (ew + NOTE_GAP) / NOTE_SPEED * 1000;
+    const launch = Math.max(now, laneFree[lane]);
+    laneFree[lane] = launch + (ew + NOTE_GAP) / NOTE_SPEED * 1000;
+    el.style.animationDelay = (launch - now) + 'ms';
 
-    el.style.top = (h * NOTE_TOP + lane * (compact ? NOTE_LANE_H * 0.72 : NOTE_LANE_H)) + 'px';
+    el.style.top = 'calc(var(--note-top, ' + top + 'px) + ' + lane * NOTE_LANE_H + 'px)';
     el.style.setProperty('--fly', (dist / NOTE_SPEED) + 's');
     el.style.setProperty('--fly-x', '-' + dist + 'px');
     el.classList.add('fly');
 
-    el.addEventListener('animationend', () => el.remove());
-    if (who === 'yours') tone([740, 988], 0.4, 0.05);
+    el.addEventListener('animationend', e => {
+      if (e.animationName === 'noteFly') el.remove();
+    });
   }
 
   /* ================= 发送 ================= */
@@ -1567,13 +1982,15 @@
 
   // 发送一条消息。长轮询下就是一个普通的 POST
   function wsSend(obj) {
-    if (!myId) return false;
-    fetch('/send', {
+    if (!myId) return Promise.resolve(false);
+    return fetch('/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(Object.assign({ id: myId, key: myKey, room: TEST ? 'test' : '' }, obj)),
-    }).then(r => { if (r.status === 410) rejoin(); }).catch(() => {});
-    return true;
+    }).then(r => {
+      if (r.status === 410) rejoin();
+      return r.ok;
+    }).catch(() => false);
   }
 
   function flush() {
@@ -1599,13 +2016,14 @@
 
   function holdStart(e) {
     if (e && e.button > 0) return;
-    if (holding) return;
+    if (holding || heart.disabled || modal || !myId || stage.inert) return;
     holding = true;
-    bgmKick();                    // 这一下就是浏览器要的那次点击
+    // 第一帧先压下去，不等音乐恢复、网络或按住判定。
+    tap();
+    bgmKick();
     if (e && e.pointerId != null) {
       try { heart.setPointerCapture(e.pointerId); } catch (err) {}
     }
-    tap();
     holdDelay = setTimeout(() => {
       heart.classList.add('held');
       holdLoop = setInterval(() => {
@@ -1616,6 +2034,7 @@
   }
 
   function holdEnd() {
+    if (!holding) return;
     holding = false;
     heart.classList.remove('held');
     clearTimeout(holdDelay); clearInterval(holdLoop);
@@ -1626,7 +2045,11 @@
   heart.addEventListener('pointerdown', holdStart);
   heart.addEventListener('pointerup', holdEnd);
   heart.addEventListener('pointercancel', holdEnd);
-  heart.addEventListener('click', e => e.preventDefault());
+  heart.addEventListener('lostpointercapture', holdEnd);
+  heart.addEventListener('click', e => {
+    // 指针和空格已在按下时处理。读屏激活与 Enter 只有 click，单独补一次。
+    if (!e.detail && !holding) { holdStart(); holdEnd(); }
+  });
 
   // 空格键，按住同样连发
   function keyTarget(ev) {
@@ -1634,42 +2057,49 @@
     return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
   }
   function bindKeys(w) {
+    w.addEventListener('blur', holdEnd);
     w.addEventListener('keydown', e => {
-      if (e.code !== 'Space' || keyTarget(e)) return;
+      if (w !== doc().defaultView || e.code !== 'Space' || keyTarget(e) || e.isComposing) return;
       if (!gate.classList.contains('hide')) return;   // 还没进门
-      if (!helpBox.classList.contains('hide')) return; // 说明面板开着
-      if (pickerOpen()) return;                        // 选歌清单开着
-      if (photoOpen()) return;                         // 照片面板开着
+      if (modal || heart.disabled || (e.target.closest?.('button') && e.target !== heart)) return;
       e.preventDefault();
       if (!e.repeat) holdStart();
     });
     w.addEventListener('keyup', e => {
-      if (e.code === 'Space' && !keyTarget(e)) holdEnd();
+      if (e.code === 'Space' && w === doc().defaultView) holdEnd();
     });
   }
   bindKeys(window);
 
   /* ---- 纸条 ---- */
-  function sendText(text) {
-    const t = String(text || '').trim().slice(0, 60);
-    if (!t) return;
+  async function sendText(button, text) {
+    const t = text.trim().slice(0, 60);
+    if (button.disabled) return;
+    if (!t) { noteIn.focus(); return; }
+    if (!myId || offline || kicked || stale) return say('尚未连接，纸条未发送');
+    busy(button, true);
+    const sent = await wsSend({ t: 'note', text: t });
+    busy(button, false);
+    if (!sent) return say('发送失败，请重试');
+    // 回来时可能已经在写下一张了，别把新写的也清掉。这里只知道服务器收到了。
+    if (button === sendNote && noteIn.value === text) noteIn.value = '';
     showNote(t, 'mine');
-    wsSend({ t: 'note', text: t });
+    say('纸条已发送', true);
   }
 
   function addChip(q, extra) {
-    const b = document.createElement('button');
+    const b = doc().createElement('button');
     b.className = extra ? 'chip extra' : 'chip';
     b.textContent = q;
-    b.addEventListener('click', () => sendText(q));
+    b.addEventListener('click', () => sendText(b, q));
     chipsEl.appendChild(b);
   }
   QUICK.forEach(q => addChip(q, false));
   QUICK_MORE.forEach(q => addChip(q, true));
 
-  sendNote.addEventListener('click', () => { sendText(noteIn.value); noteIn.value = ''; });
+  sendNote.addEventListener('click', () => sendText(sendNote, noteIn.value));
   noteIn.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { sendText(noteIn.value); noteIn.value = ''; }
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) sendText(sendNote, noteIn.value);
   });
 
   /* ================= 计数 / 状态 ================= */
@@ -1728,31 +2158,42 @@
   }
 
   function renderStatus() {
-    if (stale) {
-      rosterFull.textContent = '服务端已更新到 ' + serverVersion + '，请刷新页面';
-      rosterMini.textContent = '请刷新';
+    const issue = stale ? '服务端已更新，请刷新页面'
+      : kicked ? '该连接已被顶替，请刷新页面重新连接'
+      : offline ? '连接已断开，正在重连…' : '';
+    if (issue) {
+      if (connection.textContent !== issue) notice(issue, true);
+      if (pickerOpen()) renderTracks();
+      dot.classList.remove('on');
+      dot.classList.add('off');
+      if (holding) holdEnd();
+      heart.disabled = true;
+      rosterFull.textContent = issue;
+      rosterMini.textContent = stale ? '请刷新' : kicked ? '已断开' : '重连中';
       return;
     }
-    if (kicked) {
-      rosterFull.textContent = '该连接已被顶替，请刷新页面重新连接';
-      rosterMini.textContent = '已断开';
-      return;
+    heart.disabled = false;
+    rosterFull.textContent = roster.people + ' 人在线 · ' + roster.list;
+    rosterMini.textContent = roster.peer || '等待对方上线';
+    if (togetherFrom) {
+      for (const el of [rosterFull, rosterMini]) {
+        const time = doc().createElement('time');
+        time.textContent = mmss();
+        el.append(el === rosterFull ? ' · 同在 ' : ' ', time);
+      }
     }
-    if (offline) {
-      rosterFull.textContent = '连接已断开，正在重连';
-      rosterMini.textContent = '重连中';
-      return;
-    }
-    const t = togetherFrom ? ' · 同在 ' + mmss() : '';
-    rosterFull.textContent = roster.people + ' 人在线 · ' + roster.list + t;
-    rosterMini.textContent = roster.peer ? roster.peer + ' ' + mmss() : '等待对方上线';
   }
 
-  function tick() { if (togetherFrom) renderStatus(); }
+  function tick() {
+    if (!togetherFrom || offline || stale || kicked) return;
+    const value = mmss();
+    for (const clock of topBar.querySelectorAll('time')) clock.textContent = value;
+  }
   setInterval(tick, 1000);
 
   /* ================= 攒下的心跳 ================= */
   function playStash(d) {
+    if (modal) { waitingStash.push(d); return; }
     const hearts = d.hearts || {};
     const notes = d.notes || [];
     const total = Object.values(hearts).reduce((a, b) => a + b, 0);
@@ -1761,18 +2202,20 @@
     const who = Object.keys(hearts)[0] || (notes[0] && notes[0].name) || '对方';
     stashBig.textContent = total || notes.length;
     stashText.textContent = total
-      ? '你离线期间，' + who + ' 发送了这么多次心跳。'
+      ? '你离线期间，' + who + ' 发送了这么多次心跳' + (notes.length ? '，还有 ' + notes.length + ' 张纸条。' : '。')
       : who + ' 留下了 ' + notes.length + ' 条消息。';
-    stashBox.classList.remove('hide');
+    present(stashBox);
 
     stashBtn.onclick = () => {
-      stashBox.classList.add('hide');
+      dismiss(stashBox);
       let step = 0;
       const rounds = Math.min(Math.ceil(total / 6), 12);
-      const timer = setInterval(() => {
-        burst('yours', 6);
-        if (++step >= rounds) clearInterval(timer);
-      }, 420);
+      if (rounds) {
+        const timer = setInterval(() => {
+          burst('yours', 6);
+          if (++step >= rounds) clearInterval(timer);
+        }, 420);
+      }
       notes.forEach((n, i) => setTimeout(() => showNote(n.text, 'yours'), 900 + i * 1600));
     };
   }
@@ -1793,7 +2236,10 @@
     running = false; poking = false; myId = '';
     clearTimeout(reconnectTimer);
     markOffline();
-    gate.classList.remove('hide');
+    if (pipWin) pipWin.close();
+    if (modal) dismiss(modal);
+    stage.inert = true;
+    gate.classList.remove('hide', 'leaving');
     fail(msg);
   }
 
@@ -1863,7 +2309,13 @@
       if (d.from !== myId) {              // 自己那一下，本地已经播过了
         const who = d.name === myName ? 'mine' : 'yours';
         burst(who, d.burst || 8);
-        if (who === 'yours') peek();
+        if (who === 'yours') {
+          peek();
+          // 连发时只在这一串的开头回应，免得顶栏一直闪。
+          const now = performance.now();
+          if (!reduced && now > echoUntil) dot.classList.add('echo');
+          echoUntil = now + 600;
+        }
       }
       paint(d.stats);
 
@@ -1941,7 +2393,7 @@
     offline = false;
     dot.classList.remove('off');
     dot.classList.add('on');
-    if (was) { bgmSync(); renderStatus(); }   // 顶栏还停在「断线了，重连中」，得抹掉
+    if (was) { bgmSync(); renderStatus(); renderTracks(); notice('已重新连接'); }   // 顶栏还停在「断线了，重连中」，得抹掉
   }
 
   // 关页面时打一枪，让服务器立刻知道人走了，不用等超时
@@ -1972,15 +2424,45 @@
   /* ================= 置顶悬浮窗 ================= */
   let pipWin = null;
 
+  /* iOS 上键盘弹起时，布局视口可能压根没变，眼睛能看到的那一截却已经小了一半。
+     只调主窗口，不拿它的大小去摆悬浮窗里的舞台。 */
+  function positionNotes() {
+    const first = topBar.offsetTop + topBar.offsetHeight;
+    stage.style.setProperty('--note-top', (first + (doc().body.classList.contains('compact') ? 0 : 8)) + 'px');
+  }
+  function fitViewport() {
+    const v = window.visualViewport;
+    if (!v || v.scale !== 1) return;
+    const body = document.body;
+    body.style.setProperty('--view-top', v.offsetTop + 'px');
+    body.style.setProperty('--view-height', v.height + 'px');
+    body.classList.toggle('keyboard', window.innerHeight - v.height > 100 && !pipWin);
+  }
+  function chipEdges() {
+    if (!chipsEl.clientWidth) return;
+    const left = chipsEl.scrollLeft;
+    chipsEl.classList.toggle('more-left', left > 1);
+    chipsEl.classList.toggle('more-right', left + chipsEl.clientWidth < chipsEl.scrollWidth - 1);
+  }
+  window.visualViewport?.addEventListener('resize', fitViewport);
+  window.visualViewport?.addEventListener('scroll', fitViewport);
+  window.addEventListener('resize', fitViewport);
+  chipsEl.addEventListener('scroll', chipEdges, { passive: true });
+  if (window.ResizeObserver) {
+    new ResizeObserver(chipEdges).observe(chipsEl);
+    new ResizeObserver(positionNotes).observe(topBar);
+  }
+  fitViewport();
+  chipEdges();
+
+
   async function openFloat() {
     if (!('documentPictureInPicture' in window)) {
       alert('当前浏览器不支持置顶悬浮窗。\n请使用 Chrome 或 Edge（116 及以上版本）打开。\n此外，地址必须为 https 或 localhost。');
       return;
     }
     if (pipWin) { pipWin.focus(); return; }
-    setHelp(false);
-    setPicker(false);
-    setPhotoSheet(false);
+    hideTip();
 
     pipWin = await documentPictureInPicture.requestWindow({ width: 200, height: 200 });
     pipWin.document.head.appendChild(document.getElementById('app-css').cloneNode(true));
@@ -1991,16 +2473,27 @@
     b.classList.add('compact');
     b.appendChild(stage);            // 整块搬过去，事件监听跟着 DOM 走
     bindKeys(pipWin);
+    pipWin.document.addEventListener('visibilitychange', readNext);
+    movedStage();
     popBtn.classList.add('gone');
 
     pipWin.addEventListener('pagehide', () => {
       document.body.appendChild(stage);
       popBtn.classList.remove('gone');
       pipWin = null;
+      hideTip();
+      movedStage();
+      fitViewport();
+      chipEdges();
     });
   }
 
-  popBtn.addEventListener('click', openFloat);
+  popBtn.addEventListener('click', async () => {
+    busy(popBtn, true);
+    try { await openFloat(); }
+    catch (e) { say('悬浮窗未能打开，请重试'); }
+    finally { busy(popBtn, false); }
+  });
 
   // 手机上的浏览器一个都没有这个 API，那颗按钮按下去只会弹「不支持」，
   // 白占着顶栏本来就不够用的宽度 —— 不支持就不显示
@@ -2008,16 +2501,12 @@
   soundBtn.addEventListener('click', () => setSound(!soundOn));
   bgmBtn.addEventListener('click', () => setBgm(!bgmPref));
 
-  pickBtn.addEventListener('click', () => setPicker(true));
-  nowPlay.addEventListener('click', () => setPicker(true));
-  pickClose.addEventListener('click', () => setPicker(false));
-  pickBox.addEventListener('click', e => { if (e.target === pickBox) setPicker(false); });
+  pickBtn.addEventListener('click', () => setPicker(true, pickBtn));
+  nowPlay.addEventListener('click', () => setPicker(true, nowPlay));
   // 换一首之后清单还开着，不合意可以接着换
   pickSkip.addEventListener('click', () => { wsSend({ t: 'music', act: 'skip' }); bgmKick(); });
 
-  photoBtn.addEventListener('click', () => setPhotoSheet(true));
-  photoClose.addEventListener('click', () => setPhotoSheet(false));
-  photoBox.addEventListener('click', e => { if (e.target === photoBox) setPhotoSheet(false); });
+  photoBtn.addEventListener('click', setPhotoSheet);
   photoAdd.addEventListener('click', () => photoInput.click());
   photoInput.addEventListener('change', () => uploadPhotos(photoInput.files));
 
@@ -2027,63 +2516,58 @@
   // 你点一下心跳，它会在同频窗口内跟着点一下，两边一起爆金色。
   let botWant = false;
   async function setBot(on) {
-    botBtn.disabled = true;
+    busy(botBtn, true);
     try {
       const r = await fetch('/bot?key=' + encodeURIComponent(myKey) + ROOM +
                             '&on=' + (on ? '1' : '0'), { method: 'POST' });
       if (!r.ok) throw new Error(String(r.status));
       botWant = !!(await r.json()).bot;
     } catch (e) {
-      botWant = false;
+      say('模拟客户端切换失败，请重试');
     }
-    botBtn.disabled = false;
+    busy(botBtn, false);
     botBtn.classList.toggle('on', botWant);
-    botBtn.textContent = botWant ? '同频模式 已开启' : '同频模式';
-    botBtn.title = botWant
+    botBtn.setAttribute('aria-pressed', String(botWant));
+    botBtn.textContent = botWant ? '关闭模拟' : '同频模式';
+    botBtn.dataset.tip = botWant
       ? '模拟客户端已在房间中，点击心跳后它会跟随点击 —— 再次点击可将其移除'
       : '加入一个模拟客户端，用于测试同频';
   }
   botBtn.addEventListener('click', () => setBot(!botWant));
 
   /* ================= 说明 ================= */
-  function setHelp(open) {
-    helpBox.classList.toggle('hide', !open);
-    if (open) helpClose.focus(); else heart.focus();
-  }
-  const helpOpen = () => !helpBox.classList.contains('hide');
-
-  helpBtn.addEventListener('click', () => setHelp(true));
-  helpClose.addEventListener('click', () => setHelp(false));
-  helpBox.addEventListener('click', e => { if (e.target === helpBox) setHelp(false); });
-  window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    if (helpOpen()) setHelp(false);
-    else if (pickerOpen()) setPicker(false);
-    else if (photoOpen()) setPhotoSheet(false);
-  });
+  helpBtn.addEventListener('click', () => present(helpBox, helpBtn));
 
   /* ================= 进门 ================= */
-  function fail(msg) {
+  function fail(msg, field) {
+    if (field) {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', 'err');
+      field.focus();
+      if (!reduced) field.animate([0, -4, 4, -2, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })),
+        { duration: times.base });
+    }
     errEl.textContent = msg;
     errEl.classList.add('show');
-    enterBtn.disabled = false;
+    busy(enterBtn, false);
     enterBtn.textContent = '进入';
   }
 
   async function start() {
     const v = nameIn.value.trim(), k = keyIn.value;
-    if (!v) return nameIn.focus();
+    if (enterBtn.disabled) return;
+    if (!v) return fail('请填写名字', nameIn);
     if (!k) return keyIn.focus();
 
     errEl.classList.remove('show');
-    enterBtn.disabled = true;
+    busy(enterBtn, true);
     enterBtn.textContent = '校验中';
 
     let res;
     try { res = await fetch('/check?key=' + encodeURIComponent(k) + '&name=' + encodeURIComponent(v)); }
     catch (e) { return fail('无法连接到服务器'); }
-    if (res.status === 401) return fail('口令错误');
-    if (res.status === 403) return fail('这个名字不能进入房间');
+    if (res.status === 401) return fail('口令错误', keyIn);
+    if (res.status === 403) return fail('这个名字不能进入房间', nameIn);
     if (res.status === 429) return fail(lockText(res));
     if (!res.ok) return fail('服务器返回错误 ' + res.status);
 
@@ -2104,7 +2588,11 @@
       localStorage.setItem('heart-name', canon);
       localStorage.setItem('heart-key', k);
     } catch (e) {}
+    gate.classList.add('leaving');
+    await new Promise(done => setTimeout(done, times.fast));
     gate.classList.add('hide');
+    gate.classList.remove('leaving');
+    stage.inert = false;
     motesOn(true);
     photoLoop();
     connect();
@@ -2113,16 +2601,20 @@
     // 第一次进来先把玩法讲一遍，之后不再自动弹
     try {
       if (!localStorage.getItem('heart-seen-help')) {
-        setHelp(true);
+        present(helpBox);
         localStorage.setItem('heart-seen-help', '1');
       }
     } catch (e) {}
   }
 
-  enterBtn.addEventListener('click', start);
-  [nameIn, keyIn].forEach(el => {
-    el.addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-    el.addEventListener('input', () => errEl.classList.remove('show'));
+  gate.addEventListener('submit', e => { e.preventDefault(); start(); });
+  gate.addEventListener('input', () => {
+    errEl.classList.remove('show');
+    errEl.textContent = '';
+    for (const field of [nameIn, keyIn]) {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    }
   });
 
   try {
